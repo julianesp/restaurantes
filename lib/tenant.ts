@@ -105,6 +105,15 @@ export async function isPlatformHost(): Promise<boolean> {
 }
 
 /**
+ * ¿Host sin restaurante propio (localhost, *.workers.dev…)? Muestra la landing de Brasaya en "/",
+ * pero el resto de rutas son del restaurante por defecto (DEFAULT_TENANT_SLUG).
+ */
+export async function isFallbackHost(): Promise<boolean> {
+  const h = await headers();
+  return parseHostRaw(h.get("host")).kind === "fallback";
+}
+
+/**
  * ¿El restaurante sirve contenido? No, si está suspendido o cancelado (a mano) o si la prueba o el
  * último mes pagado vencieron y pasaron los días de gracia (ver lib/billing.ts).
  */

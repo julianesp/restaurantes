@@ -1,5 +1,5 @@
 import { all, batch, first, newId, nowIso, run } from "@/lib/db";
-import { createCheckoutSession, validateTransaction } from "@/lib/epayco";
+import { createCheckoutSession, platformCredentialsOrNull, validateTransaction } from "@/lib/epayco";
 import { MONTHLY_PRICE_COP, nextPeriod } from "@/lib/billing";
 import { invalidateTenantCache, type Tenant } from "@/lib/tenant";
 
@@ -78,7 +78,8 @@ export type ApplyResult =
  * corresponder a un pago pendiente del mismo restaurante y por el monto exacto.
  */
 export async function applySubscriptionPayment(refPayco: string, expectRestaurantId?: string): Promise<ApplyResult> {
-  const tx = await validateTransaction(refPayco);
+  // La mensualidad se cobra en la cuenta de ePayco de Brasaya
+  const tx = await validateTransaction(refPayco, platformCredentialsOrNull());
   if (!tx) return { ok: false, reason: "Transacción no encontrada en ePayco" };
   // La referencia propia viaja en extra1 y como número de factura (empieza por BRSY-); se acepta
   // cualquiera de las dos por si la API de validación no devuelve los campos extra.

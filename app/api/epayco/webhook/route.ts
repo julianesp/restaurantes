@@ -4,6 +4,7 @@ import { getTenantBySlug } from '@/lib/tenant';
 import { readWebhookBody, validateTransaction } from '@/lib/epayco';
 import { applySubscriptionPayment, SUBSCRIPTION_KIND } from '@/lib/subscriptions';
 import { whatsappNewOrder } from '@/lib/whatsapp';
+import { restaurantCredentials } from '@/lib/payment-accounts';
 
 export async function POST(request: Request) {
   try {
@@ -21,7 +22,14 @@ export async function POST(request: Request) {
 
     // Pedido o reserva de un cliente: solo se cree a la API de validación de ePayco (un webhook
     // falsificado no dispara avisos de "pedido pagado"). El restaurante viaja en extra3.
-    const tx = await validateTransaction(String(body.x_ref_payco || ''));
+    // El pedido se cobró en la cuenta de ePayco del restaurante: si la API pública de validación no
+    // responde, se consulta con SUS llaves. El slug del cuerpo solo elige la cuenta: un webhook
+    // falsificado no encuentra la transacción en ella, y abajo se exige que extra3 coincida.
+    const claimed = body.x_extra3 ? await getTenantBySlug(String(body.x_extra3)) : null;
+    const tx = await validateTransaction(
+      String(body.x_ref_payco || ''),
+      claimed ? await restaurantCredentials(claimed.id) : null,
+    );
     if (!tx) {
       console.error('ePayco webhook: transacción no encontrada en ePayco:', body.x_ref_payco);
       return NextResponse.json({ success: true });

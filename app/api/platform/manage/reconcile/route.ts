@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { platformCtx } from "@/lib/tenant";
 import { first } from "@/lib/db";
-import { validateTransaction } from "@/lib/epayco";
+import { platformCredentialsOrNull, validateTransaction } from "@/lib/epayco";
 import { applySubscriptionPayment } from "@/lib/subscriptions";
 import { logPlatformAction } from "@/lib/platform-admin";
 
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     return NextResponse.json(result);
   }
 
-  const tx = await validateTransaction(refPayco);
+  const tx = await validateTransaction(refPayco, platformCredentialsOrNull());
   if (!tx) return NextResponse.json({ error: "ePayco no encontró esa transacción" }, { status: 404 });
   const reference = (tx.extra1 || tx.invoice || "").toUpperCase();
   const payment = reference

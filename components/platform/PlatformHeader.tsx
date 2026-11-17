@@ -26,9 +26,11 @@ export default function PlatformHeader() {
         </nav>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Link href="/sign-in?redirect_url=/panel" className={`hidden text-sm font-semibold sm:inline-flex ${link}`}>
+          {/* /admin en el dominio raíz reparte: admin de Brasaya → /panel, dueño o equipo → su restaurante,
+              sin restaurante → /registro. Sin sesión, el proxy pide iniciarla primero. <a>: puede saltar a otro subdominio */}
+          <a href="/admin" className={`hidden text-sm font-semibold sm:inline-flex ${link}`}>
             Iniciar sesión
-          </Link>
+          </a>
           <Link href="/registro" className="btn-press rounded-full bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">
             Probar gratis
           </Link>

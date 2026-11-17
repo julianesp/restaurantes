@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SignIn } from "@clerk/nextjs";
+import { redirect } from "next/navigation";
 import { currentUser } from "@clerk/nextjs/server";
 import { getTenant, isPlatformAdmin, isPlatformHost } from "@/lib/tenant";
 import SignOutButton from "@/components/SignOutButton";
@@ -32,6 +33,9 @@ export default async function SignInPage({
   if (user) {
     const email = user.primaryEmailAddress?.emailAddress ?? user.emailAddresses[0]?.emailAddress ?? "";
     const noPanelAccess = redirectTo.startsWith("/panel") && !(await isPlatformAdmin());
+    // Una cuenta de restaurante que llega con un enlace al panel (p. ej. uno viejo de la landing) va a su
+    // restaurante: /admin del dominio raíz la reparte (ver app/admin/layout.tsx). En un restaurante, a su /admin.
+    if (noPanelAccess) redirect("/admin");
     const here = `/sign-in?redirect_url=${encodeURIComponent(redirectTo)}`;
 
     return (

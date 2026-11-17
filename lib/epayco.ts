@@ -37,6 +37,15 @@ export function platformCredentials(): EpaycoCredentials {
   return { publicKey, privateKey };
 }
 
+/** Llaves de Brasaya, o null si no están configuradas (no lanza: sirve para consultas opcionales). */
+export function platformCredentialsOrNull(): EpaycoCredentials | null {
+  try {
+    return platformCredentials();
+  } catch {
+    return null;
+  }
+}
+
 /** Inicia sesión en la API de ePayco con unas llaves. Devuelve el token o null si no son válidas. */
 export async function epaycoLogin({ publicKey, privateKey }: EpaycoCredentials): Promise<string | null> {
   const basicAuth = btoa(`${publicKey}:${privateKey}`);
@@ -130,9 +139,74 @@ export interface EpaycoTransaction {
 /**
  * Consulta una transacción en ePayco por su ref_payco. Devuelve null si no existe o la API falla.
  * Es la única fuente que se usa para marcar pagos como aprobados.
+ *
+ * Primero la API pública de validación; si no responde (desde nov. 2026 contesta "Error de datos o
+ * conexión" a toda referencia, también las de posib y neurai), la API autenticada de la cuenta que
+ * cobró (`credentials`: la de Brasaya para la mensualidad, la del restaurante para sus pedidos).
  */
-export async function validateTransaction(refPayco: string): Promise<EpaycoTransaction | null> {
+export async function validateTransaction(
+  refPayco: string,
+  credentials?: EpaycoCredentials | null,
+): Promise<EpaycoTransaction | null> {
   if (!/^[A-Za-z0-9-]{1,64}$/.test(refPayco)) return null;
+  const tx = await validatePublic(refPayco);
+  if (tx || !credentials) return tx;
+  return transactionDetail(refPayco, credentials);
+}
+
+/** Estados de la API autenticada → códigos x_cod_response de la API de validación. */
+const STATUS_CODES: Record<string, number> = {
+  aceptada: 1,
+  aprobada: 1,
+  rechazada: 2,
+  pendiente: 3,
+  fallida: 4,
+  // El cliente cerró el checkout o lo dejó vencer: no hubo pago (igual que una fallida)
+  cancelada: 4,
+  abandonada: 4,
+  expirada: 4,
+};
+
+/** Consulta autenticada (Apify) de una transacción de la cuenta dueña de las llaves. */
+async function transactionDetail(refPayco: string, credentials: EpaycoCredentials): Promise<EpaycoTransaction | null> {
+  // referencePayco es numérico en ePayco
+  if (!/^\d{1,20}$/.test(refPayco)) return null;
+  const token = await epaycoLogin(credentials);
+  if (!token) return null;
+  try {
+    const res = await fetch("https://apify.epayco.co/transaction/detail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ filter: { referencePayco: Number(refPayco) } }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { success?: boolean; data?: Record<string, unknown> };
+    const d = body.data;
+    if (!body.success || !d || d.referencePayco === undefined || d.referencePayco === null) return null;
+    const s = (v: unknown) => (v === undefined || v === null ? "" : String(v));
+    const extras = (d.extras && typeof d.extras === "object" ? d.extras : {}) as Record<string, unknown>;
+    const status = s(d.status);
+    return {
+      refPayco: s(d.referencePayco),
+      codResponse: STATUS_CODES[status.toLowerCase()] ?? 3,
+      state: status,
+      amount: Math.round(Number(d.amount ?? 0)),
+      currency: s(d.currency),
+      invoice: s(d.bill),
+      extra1: s(extras.extra1),
+      extra2: s(extras.extra2),
+      extra3: s(extras.extra3),
+      method: s(d.franchise) || s(d.bank),
+      // En producción llega test = 2; las de prueba, 1 / true
+      isTest: d.test === 1 || d.test === true || s(d.test) === "1" || s(d.test).toLowerCase() === "true",
+    };
+  } catch (error) {
+    console.error("[epayco] Error consultando la transacción:", error);
+    return null;
+  }
+}
+
+async function validatePublic(refPayco: string): Promise<EpaycoTransaction | null> {
   try {
     const res = await fetch(`https://secure.epayco.co/validation/v1/reference/${encodeURIComponent(refPayco)}`, {
       headers: { Accept: "application/json" },

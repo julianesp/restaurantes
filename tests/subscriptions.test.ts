@@ -4,7 +4,7 @@ import { fakeD1, type FakeCall } from "./mocks/cloudflare-workers";
 import { validateTransaction, type EpaycoTransaction } from "@/lib/epayco";
 import { applySubscriptionPayment } from "@/lib/subscriptions";
 
-jest.mock("@/lib/epayco", () => ({ validateTransaction: jest.fn(), createCheckoutSession: jest.fn() }));
+jest.mock("@/lib/epayco", () => ({ validateTransaction: jest.fn(), createCheckoutSession: jest.fn(), platformCredentialsOrNull: () => null }));
 jest.mock("@/lib/tenant", () => ({ invalidateTenantCache: jest.fn() }));
 
 const validate = validateTransaction as jest.MockedFunction<typeof validateTransaction>;
