@@ -105,6 +105,14 @@ describe("protección de rutas", () => {
     expect(forwarded(write, "x-tenant-slug")).toBe("pizza");
   });
 
+  it("el cliente sin sesión llega a la página del pedido y a los avisos de pago (verifican el pago en la ruta)", async () => {
+    for (const path of ["/pedido", "/api/notify-order", "/api/notify-reservation"]) {
+      const res = await proxy(auth, request("pizza.brasaya.com", path, { method: path === "/pedido" ? "GET" : "POST" }));
+      expect(res.status).toBe(200);
+    }
+    expect(protect).not.toHaveBeenCalled();
+  });
+
   it("/registro sin sesión redirige a crear cuenta y vuelve a /registro", async () => {
     const res = await proxy(auth, request("brasaya.com", "/registro"));
     expect(res.status).toBe(307);
