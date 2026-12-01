@@ -18,6 +18,7 @@ import { useRevealOnScroll } from "../../utils/useRevealOnScroll";
 import Link from "next/link";
 import { createWhatsAppMessage } from "../../utils/whatsapp";
 import { useBranding } from "@/context/TenantContext";
+import ModalPortal from "@/components/ModalPortal";
 
 interface FoodItem {
   id: number;
@@ -327,6 +328,7 @@ export default function GalleryPage() {
 
       {/* Modal de Detalles */}
       {selectedItem && (
+        <ModalPortal>
         <div
           className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4"
           onClick={() => setSelectedItem(null)}
@@ -400,6 +402,7 @@ export default function GalleryPage() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       <Footer />

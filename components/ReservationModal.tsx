@@ -5,6 +5,7 @@ import { X, Calendar, Users, Clock, User, Phone, CreditCard, Loader2 } from "luc
 import { createPaymentLink, generatePaymentReference, formatCOP } from "../utils/epayco";
 import { createReservationDetailsMessage } from "../utils/whatsapp";
 import { useBranding } from "@/context/TenantContext";
+import ModalPortal from "@/components/ModalPortal";
 
 interface ReservationModalProps {
   isOpen: boolean;
@@ -176,6 +177,7 @@ const ReservationModal = ({ isOpen, onClose }: ReservationModalProps) => {
   if (!isOpen) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex top-[65px] items-center justify-center p-4 bg-black/10 backdrop-blur-sm">
       <div className="relative w-full max-w-lg bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-h-[80vh] overflow-y-auto ">
         {/* Header */}
@@ -384,6 +386,7 @@ const ReservationModal = ({ isOpen, onClose }: ReservationModalProps) => {
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 };
 

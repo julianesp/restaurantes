@@ -4,6 +4,7 @@ import { useState } from "react";
 import { X, Plus, Minus, Trash2, ShoppingBag, CreditCard } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import Link from "next/link";
+import ModalPortal from "@/components/ModalPortal";
 
 interface ShoppingCartProps {
   isOpen: boolean;
@@ -25,6 +26,7 @@ export default function ShoppingCart({ isOpen, onClose }: ShoppingCartProps) {
   if (!isOpen) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-white dark:bg-gray-800 rounded-2xl max-w-4xl w-full max-h-[90vh] shadow-2xl flex flex-col">
         {/* Header */}
@@ -172,5 +174,6 @@ export default function ShoppingCart({ isOpen, onClose }: ShoppingCartProps) {
         )}
       </div>
     </div>
+    </ModalPortal>
   );
 }

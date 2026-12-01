@@ -5,6 +5,7 @@ import { useCart } from "../context/CartContext";
 import { useState } from "react";
 import DishWhatsAppButton from "./DishWhatsAppButton";
 import { flyToCart } from "@/lib/fly-to-cart";
+import ModalPortal from "@/components/ModalPortal";
 
 interface DishDetailModalProps {
   isOpen: boolean;
@@ -61,6 +62,7 @@ export default function DishDetailModal({
   const IconComponent = dish.icon;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
       <div className="relative w-full max-w-3xl bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
         {/* Close button */}
@@ -257,5 +259,6 @@ export default function DishDetailModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

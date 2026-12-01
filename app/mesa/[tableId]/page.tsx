@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { flyToCart } from "@/lib/fly-to-cart";
 import { useState, useEffect } from "react";
 import { ShoppingCart, Plus, Minus, Send, Star } from "lucide-react";
+import ModalPortal from "@/components/ModalPortal";
 
 interface MenuItem {
   id: string;
@@ -281,6 +282,7 @@ export default function TableOrderPage() {
 
       {/* Cart Modal */}
       {showCart && (
+        <ModalPortal>
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-end md:items-center justify-center">
           <div className="bg-white dark:bg-gray-800 w-full md:max-w-2xl md:rounded-2xl max-h-[90vh] flex flex-col">
             {/* Cart Header */}
@@ -375,6 +377,7 @@ export default function TableOrderPage() {
             )}
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

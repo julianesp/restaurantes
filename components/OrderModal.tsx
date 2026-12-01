@@ -30,6 +30,7 @@ import Swal from "sweetalert2";
 import { useBranding } from "@/context/TenantContext";
 import { createOrderMessage } from "../utils/whatsapp";
 import { flyToCart } from "@/lib/fly-to-cart";
+import ModalPortal from "@/components/ModalPortal";
 
 interface OrderModalProps {
   isOpen: boolean;
@@ -376,6 +377,7 @@ const OrderModal = ({ isOpen, onClose }: OrderModalProps) => {
   const IconComponent = currentCategory?.icon || UtensilsCrossed;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
       <div className="relative w-full max-w-4xl bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
         {/* Header */}
@@ -867,6 +869,7 @@ const OrderModal = ({ isOpen, onClose }: OrderModalProps) => {
         )}
       </div>
     </div>
+    </ModalPortal>
   );
 };
 

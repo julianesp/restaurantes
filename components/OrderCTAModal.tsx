@@ -9,6 +9,7 @@ import {
 } from "../utils/whatsapp";
 import { useBranding } from "@/context/TenantContext";
 import ReservationModal from "./ReservationModal";
+import ModalPortal from "@/components/ModalPortal";
 
 interface OrderCTAModalProps {
   isOpen: boolean;
@@ -16,7 +17,7 @@ interface OrderCTAModalProps {
 }
 
 const OrderCTAModal = ({ isOpen, onClose }: OrderCTAModalProps) => {
-  const { whatsapp } = useBranding();
+  const { whatsapp, phone } = useBranding();
   const [showReservationModal, setShowReservationModal] = useState(false);
 
   const handleReservation = () => {
@@ -24,10 +25,12 @@ const OrderCTAModal = ({ isOpen, onClose }: OrderCTAModalProps) => {
     onClose(); // Cerrar el modal principal al abrir el de reserva
   };
 
-  if (!isOpen) return null;
-
+  // El modal de reserva vive aquí: se dibuja aunque este modal ya esté cerrado (antes, cerrar este
+  // modal al elegir "Reservar Mesa" también ocultaba la reserva hasta volver a abrirlo)
+  // Se monta en <body> (ModalPortal) para quedar sobre la barra y el botón flotante "Pedir Ahora"
   return (
-    <>
+    <ModalPortal>
+      {isOpen && (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
         <div className="relative w-full max-w-2xl bg-gradient-to-r from-accent-100 to-primary-100 dark:from-accent-900/30 dark:to-primary-900/30 rounded-2xl shadow-2xl overflow-hidden">
           {/* Header */}
@@ -101,22 +104,28 @@ const OrderCTAModal = ({ isOpen, onClose }: OrderCTAModalProps) => {
               </button>
             </div>
 
-            {/* Footer Info */}
-            <div className="mt-8 text-center">
-              <p className="text-sm text-gray-600 dark:text-gray-300">
-                💡 También puedes llamarnos al <strong>321-555-7890</strong>
-              </p>
-            </div>
+            {/* Footer Info: el teléfono del restaurante, si lo configuró */}
+            {phone && (
+              <div className="mt-8 text-center">
+                <p className="text-sm text-gray-600 dark:text-gray-300">
+                  También puedes llamarnos al{" "}
+                  <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="font-semibold underline-offset-2 hover:underline">
+                    {phone}
+                  </a>
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>
+      )}
 
       {/* Modal de Reservación */}
       <ReservationModal
         isOpen={showReservationModal}
         onClose={() => setShowReservationModal(false)}
       />
-    </>
+    </ModalPortal>
   );
 };
 
