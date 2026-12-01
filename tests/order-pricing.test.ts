@@ -1,7 +1,7 @@
 // lib/order-pricing.ts: el pago en línea cobra lo que valen los platos guardados, no lo que diga el navegador.
 
 import {
-  DELIVERY_FEE_COP, RESERVATION_FEE_COP, parseCartLines, parseMealCartId, parsePrice, pricePayment, validReference,
+  DELIVERY_FEE_COP, RESERVATION_FEE_COP, orderLinkPath, parseCartLines, parseMealCartId, parseOrderLink, parsePrice, pricePayment, validReference,
 } from "@/lib/order-pricing";
 
 const catalog: Record<string, { name: string; unitPrice: number }> = {
@@ -60,5 +60,24 @@ describe("utilidades", () => {
     expect(validReference("pedido", "RESERVA-AB12CD-1764600000000")).toBe(false);
     expect(validReference("pedido", "BRSY-x-1")).toBe(false);
     expect(validReference("pedido", 5)).toBe(false);
+  });
+});
+
+describe("enlace del pedido", () => {
+  it("ida y vuelta con platos normales y almuerzo armado, sin datos del cliente", () => {
+    const path = orderLinkPath([{ id: "bandeja", quantity: 2 }, { id: "meal:abc123:prot.poll~adic.huev-mad", quantity: 1 }], { service: "domicilio", delivery: true });
+    expect(path.startsWith("/pedido?")).toBe(true);
+    const q = new URLSearchParams(path.split("?")[1]);
+    expect(parseOrderLink({ i: q.getAll("i"), e: q.get("e") ?? undefined, d: q.get("d") ?? undefined })).toEqual({
+      lines: [{ id: "bandeja", quantity: 2 }, { id: "meal:abc123:prot.poll~adic.huev-mad", quantity: 1 }],
+      service: "domicilio",
+      delivery: true,
+    });
+  });
+
+  it("ignora entradas raras, cantidades fuera de rango y servicios desconocidos", () => {
+    expect(parseOrderLink({ i: ["0*a", "abc", "3*", "100*b", "2*ok"], e: "<script>" })).toEqual({ lines: [{ id: "ok", quantity: 2 }], service: null, delivery: false });
+    expect(parseOrderLink({ i: "1*x" }).lines).toEqual([{ id: "x", quantity: 1 }]);
+    expect(orderLinkPath([{ id: "a", quantity: 500 }])).toBe("/pedido?i=99*a");
   });
 });

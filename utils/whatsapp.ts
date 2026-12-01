@@ -57,30 +57,36 @@ export interface WhatsAppOrder {
   payment?: string;
   items: Array<{ name: string; quantity: number; price: number; details?: string[]; url?: string }>;
   total: number;
+  /** Página del pedido con fotos (/pedido?…), va arriba del mensaje */
+  orderUrl?: string;
 }
 
 const cop = (n: number) => `$${Math.round(n).toLocaleString("es-CO")}`;
 
-/** Pedido completo por WhatsApp (pago al recibir o por Nequi directo). */
+/**
+ * Pedido completo por WhatsApp (pago al recibir o por Nequi directo). Sin emojis: en algunos
+ * WhatsApp (computador sin fuente de emojis) salían como "�". Lo visual va en la página del pedido.
+ */
 export const createOrderMessage = (number: string, order: WhatsAppOrder) => {
-  const lines = [
-    "🛒 ¡Hola! Quiero hacer este pedido:",
+  const lines = ["¡Hola! Quiero hacer este pedido:"];
+  if (order.orderUrl) lines.push("", `*Ver el pedido con fotos:* ${order.orderUrl}`);
+  lines.push(
     "",
     ...order.items.flatMap((i) => [
       `• ${i.quantity} x ${i.name} — ${cop(i.price * i.quantity)}`,
-      // Plato armado: lo que eligió y el enlace para verlo con fotos
-      ...(i.details ?? []).map((d) => `   ◦ ${d}`),
-      ...(i.url ? [`   📷 ${i.url}`] : []),
+      // Plato armado: lo que eligió (y su enlace si no hay página del pedido)
+      ...(i.details ?? []).map((d) => `   - ${d}`),
+      ...(i.url && !order.orderUrl ? [`   Fotos: ${i.url}`] : []),
     ]),
     "",
     `*Total: ${cop(order.total)}*`,
     "",
-    `👤 ${order.name}${order.phone ? ` · ${order.phone}` : ""}`,
-  ];
-  if (order.service) lines.push(`🚚 ${order.service}`);
-  if (order.address) lines.push(`📍 ${order.address}`);
-  if (order.notes) lines.push(`📝 ${order.notes}`);
-  if (order.payment) lines.push(`💳 ${order.payment}`);
+    `*Cliente:* ${order.name}${order.phone ? ` · ${order.phone}` : ""}`,
+  );
+  if (order.service) lines.push(`*Entrega:* ${order.service}`);
+  if (order.address) lines.push(`*Dirección:* ${order.address}`);
+  if (order.notes) lines.push(`*Notas:* ${order.notes}`);
+  if (order.payment) lines.push(`*Pago:* ${order.payment}`);
   return link(number, lines.join("\n"));
 };
 

@@ -3,36 +3,8 @@ import { publicCtx } from '@/lib/tenant';
 import { createCheckoutSession } from '@/lib/epayco';
 import { restaurantCredentials } from '@/lib/payment-accounts';
 import { limitRequest } from '@/lib/rate-limit';
-import { all, type Row } from '@/lib/db';
-import { loadDailyMeal } from '@/lib/daily-meals-db';
-import { decodeSelection, priceSelection } from '@/lib/daily-meal';
-import {
-  parseCartLines, parseMealCartId, parsePrice, pricePayment, validReference,
-  type PaymentKind, type ResolvedDish,
-} from '@/lib/order-pricing';
-
-/** Platos guardados del restaurante a los que se refiere el carrito (menú, platos del día y almuerzos armados). */
-async function resolveDishes(restaurantId: string, ids: string[]): Promise<Map<string, ResolvedDish>> {
-  const found = new Map<string, ResolvedDish>();
-  const plain = ids.filter((id) => !parseMealCartId(id));
-  if (plain.length) {
-    const marks = plain.map(() => '?').join(', ');
-    const [menu, specials] = await Promise.all([
-      all<Row>(`SELECT id, name, price FROM menu_items WHERE restaurant_id = ? AND is_available = 1 AND id IN (${marks})`, restaurantId, ...plain),
-      all<Row>(`SELECT id, name, price FROM daily_specials WHERE restaurant_id = ? AND available = 1 AND id IN (${marks})`, restaurantId, ...plain),
-    ]);
-    for (const d of [...specials, ...menu]) found.set(String(d.id), { name: String(d.name), unitPrice: parsePrice(d.price) });
-  }
-  for (const id of ids) {
-    const ref = parseMealCartId(id);
-    if (!ref) continue;
-    const meal = await loadDailyMeal(restaurantId, ref.mealId);
-    if (!meal?.available) continue;
-    const priced = priceSelection(meal, decodeSelection(ref.selection));
-    if (priced.ok) found.set(id, { name: meal.name, unitPrice: priced.unitPrice });
-  }
-  return found;
-}
+import { resolveDishes } from '@/lib/order-catalog';
+import { parseCartLines, pricePayment, validReference, type PaymentKind } from '@/lib/order-pricing';
 
 // POST: sesión de pago de un cliente. Cobra con la cuenta de ePayco DEL RESTAURANTE: el dinero
 // llega a su cuenta, nunca a la de Brasaya. Sin cuenta conectada no hay pago en línea.
@@ -69,7 +41,7 @@ export async function POST(request: Request) {
       if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
       lines = parsed.lines;
     }
-    const dishes = kind === 'pedido' ? await resolveDishes(tenant.id, [...new Set(lines.map((l) => l.id))]) : new Map();
+    const dishes = kind === 'pedido' ? await resolveDishes(tenant.id, lines.map((l) => l.id)) : new Map();
     const priced = pricePayment(kind, lines, (id) => dishes.get(id) ?? null, { delivery: body.delivery === true });
     if (!priced.ok) return NextResponse.json({ error: priced.error }, { status: 409 });
     const amountNum = priced.amount;

@@ -31,6 +31,7 @@ import { useBranding } from "@/context/TenantContext";
 import { createOrderMessage } from "../utils/whatsapp";
 import { flyToCart } from "@/lib/fly-to-cart";
 import DataNotice from "@/components/DataNotice";
+import { orderLinkPath } from "@/lib/order-pricing";
 import ModalPortal from "@/components/ModalPortal";
 
 interface OrderModalProps {
@@ -286,6 +287,7 @@ const OrderModal = ({ isOpen, onClose }: OrderModalProps) => {
         payment: paymentNote(payment, nequi),
         items: cart.map((item) => ({ name: item.name, quantity: item.quantity, price: parseFloat(item.price.replace(/[$.,]/g, "")) })),
         total: getCartTotal(),
+        orderUrl: `${window.location.origin}${orderLinkPath(cart, { service: formData.tipoServicio === "domicilio" ? "domicilio" : "recoger" })}`,
       });
       window.open(url, "_blank", "noopener,noreferrer");
       return;

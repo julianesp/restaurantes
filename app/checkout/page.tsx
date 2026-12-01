@@ -6,7 +6,7 @@ import Navbar from "../../components/Navbar/page";
 import Footer from "../../containers/Footer/page";
 import { useCart } from "../../context/CartContext";
 import { createPaymentLink, generatePaymentReference } from "../../utils/epayco";
-import { DELIVERY_FEE_COP } from "@/lib/order-pricing";
+import { DELIVERY_FEE_COP, orderLinkPath } from "@/lib/order-pricing";
 import DataNotice from "@/components/DataNotice";
 import { createOrderMessage } from "../../utils/whatsapp";
 import { useBranding } from "@/context/TenantContext";
@@ -93,6 +93,7 @@ export default function CheckoutPage() {
           { name: "Envío", quantity: 1, price: deliveryCost },
         ],
         total,
+        orderUrl: `${window.location.origin}${orderLinkPath(cart, { service: "domicilio", delivery: true })}`,
       });
       window.open(url, "_blank", "noopener,noreferrer");
       return;
