@@ -21,6 +21,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   CreditCard,
+  QrCode,
 } from "lucide-react";
 import { useState } from "react";
 import { UserButton } from "@clerk/nextjs";
@@ -83,6 +84,11 @@ const navItems = [
     name: "Mesas",
     href: "/admin/qr-mesas",
     icon: UtensilsCrossed,
+  },
+  {
+    name: "Código QR",
+    href: "/admin/codigo-qr",
+    icon: QrCode,
   },
   {
     name: "Panel Mesero",

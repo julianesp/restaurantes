@@ -55,6 +55,14 @@ export default async function OnboardingChecklist({ tenant }: { tenant: Tenant }
       optional: true,
     },
     {
+      title: "Comparte el QR de tu restaurante",
+      description: "Descárgalo para tus redes o imprímelo para el local: al escanearlo, tus clientes llegan directo a tu sitio.",
+      href: "/admin/codigo-qr",
+      cta: "Descargar mi QR",
+      done: false,
+      optional: true,
+    },
+    {
       title: "Crea las mesas y sus códigos QR",
       description: "Tus clientes escanean el QR de la mesa y hacen el pedido desde el celular.",
       href: "/admin/qr-mesas",
