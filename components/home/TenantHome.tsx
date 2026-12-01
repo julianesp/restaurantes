@@ -124,7 +124,7 @@ function DishWhatsApp({ href, className = "" }: { href: string; className?: stri
  */
 export default async function TenantHome({ tenant }: { tenant: Tenant }) {
   const b = brandingFor(tenant);
-  const [featured, specials, categories, canEdit] = await Promise.all([
+  const [featured, specials, categories, canEdit, meals] = await Promise.all([
     loadFeatured(tenant.id),
     all<Special>(
       `SELECT id, name, description, price, image FROM daily_specials
@@ -145,6 +145,8 @@ export default async function TenantHome({ tenant }: { tenant: Tenant }) {
       tenant.id, tenant.id
     ),
     viewerCanEdit(tenant),
+    // Almuerzos para armar publicados: llevan a /hoy
+    all<{ name: string; price: number }>("SELECT name, price FROM daily_meals WHERE restaurant_id = ? AND available = 1 ORDER BY created_at ASC", tenant.id),
   ]);
 
   const totalItems = categories.reduce((sum, c) => sum + c.items, 0);
@@ -344,7 +346,7 @@ export default async function TenantHome({ tenant }: { tenant: Tenant }) {
         </section>
 
         {/* Platos estrella y platos del día */}
-        {(stars.length > 0 || specials.length > 0 || canEdit) && (
+        {(stars.length > 0 || specials.length > 0 || meals.length > 0 || canEdit) && (
           <section id="platos" className="scroll-mt-24 px-4 pb-20 sm:px-6 md:pb-28">
             <div className="mx-auto max-w-6xl">
               {(stars.length > 0 || canEdit) && (
@@ -389,12 +391,27 @@ export default async function TenantHome({ tenant }: { tenant: Tenant }) {
                 </>
               )}
 
-              {(specials.length > 0 || canEdit) && (
+              {(specials.length > 0 || meals.length > 0 || canEdit) && (
                 <>
                   <div className="mb-8 max-w-2xl">
                     <h2 className="mb-3 text-3xl font-bold text-gray-950 dark:text-white md:text-4xl">Platos del día</h2>
                     <p className="text-lg text-gray-600 dark:text-gray-300">Lo que sale hoy de nuestra cocina.</p>
                   </div>
+                  {meals.length > 0 && (
+                    <Link
+                      href="/hoy"
+                      className="group mb-6 flex items-center gap-4 rounded-3xl bg-primary-600 p-5 text-white shadow-lg shadow-primary-900/20 transition-colors hover:bg-primary-700 sm:p-6"
+                    >
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15">
+                        <UtensilsCrossed className="h-6 w-6" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-lg font-bold">Arma tu {meals[0].name.toLowerCase()}</span>
+                        <span className="block text-sm text-white/85">Mira las fotos, elige sopa, proteína y adicionales, y pídelo.</span>
+                      </span>
+                      <ArrowRight className="h-5 w-5 shrink-0 transition-transform duration-200 ease-out group-hover:translate-x-0.5" />
+                    </Link>
+                  )}
                   {specials.length > 0 ? (
                     <div className="grid gap-4 sm:grid-cols-2">
                       {specials.map((dish) => (
@@ -418,9 +435,10 @@ export default async function TenantHome({ tenant }: { tenant: Tenant }) {
                         </article>
                       ))}
                     </div>
-                  ) : (
+                  ) : canEdit && meals.length === 0 ? (
+                    // Solo el restaurante ve el recuadro para publicar; con un almuerzo para armar ya hay algo que mostrar
                     <EmptySlot href="/admin/daily-specials" icon={Plus} title="Publicar el plato del día" hint="El almuerzo o el corrientazo de hoy: lo cambias cada día en un minuto." />
-                  )}
+                  ) : null}
                 </>
               )}
             </div>

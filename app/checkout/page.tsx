@@ -88,7 +88,7 @@ export default function CheckoutPage() {
         notes: formData.notes.trim() || undefined,
         payment: paymentNote(selectedPayment, nequi),
         items: [
-          ...cart.map((item) => ({ name: item.name, quantity: item.quantity, price: parseFloat(String(item.price).replace(/[$.,]/g, "")) })),
+          ...cart.map((item) => ({ name: item.name, quantity: item.quantity, price: parseFloat(String(item.price).replace(/[$.,]/g, "")), details: item.details, url: item.url })),
           { name: "Envío", quantity: 1, price: deliveryCost },
         ],
         total,
@@ -349,6 +349,11 @@ export default function CheckoutPage() {
                         <p className="font-medium text-gray-900 dark:text-white">
                           {item.name}
                         </p>
+                        {item.details && item.details.length > 0 && (
+                          <ul className="mt-0.5 text-sm text-gray-600 dark:text-gray-300">
+                            {item.details.map((d) => <li key={d}>{d}</li>)}
+                          </ul>
+                        )}
                         <p className="text-sm text-gray-500 dark:text-gray-400">
                           Cantidad: {item.quantity}
                         </p>

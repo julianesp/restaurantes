@@ -133,5 +133,5 @@ export function isUniqueViolation(error: unknown): boolean {
 const TABLES_WITH_UPDATED_AT = new Set([
   "restaurants", "menu_categories", "menu_items", "featured_dishes", "permanent_dishes",
   "daily_specials", "restaurant_tables", "table_orders", "customer_suggestions",
-  "weekly_featured_dishes",
+  "weekly_featured_dishes", "daily_meals",
 ]);

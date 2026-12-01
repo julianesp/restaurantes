@@ -12,6 +12,9 @@ import {
   Star,
 } from "lucide-react";
 import ImageUploader from "@/components/admin/ImageUploader";
+import DailyMealsManager from "@/components/admin/DailyMealsManager";
+import ShareDailyMenu from "@/components/admin/ShareDailyMenu";
+import type { DailyMeal } from "@/lib/daily-meal";
 
 interface DailySpecial {
   id: string;
@@ -223,6 +226,7 @@ export default function DailySpecialsPage() {
 
   // --- Platos del día ---
   const [specials, setSpecials] = useState<DailySpecial[]>([]);
+  const [meals, setMeals] = useState<DailyMeal[]>([]);
   const [loadingDaily, setLoadingDaily] = useState(true);
   const [savingDaily, setSavingDaily] = useState(false);
   const [showDailyForm, setShowDailyForm] = useState(false);
@@ -366,6 +370,8 @@ export default function DailySpecialsPage() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
+        <ShareDailyMenu meals={meals} specials={specials} />
+
         {/* Pestañas */}
         <div className="flex gap-2 mb-8 border-b border-gray-200 dark:border-gray-700">
           <button
@@ -409,6 +415,8 @@ export default function DailySpecialsPage() {
         {/* ── Pestaña Platos del Día ── */}
         {activeTab === "daily" && (
           <>
+            <DailyMealsManager onChange={setMeals} />
+            <h2 className="mb-2 text-lg font-bold text-gray-900 dark:text-white">Platos del día sueltos</h2>
             <div className="mb-4 flex items-center justify-between">
               <p className="text-gray-600 dark:text-gray-300 text-sm">
                 Estos platos aparecen en el modal "Pedir Ahora" junto a los permanentes. Márcalos como no disponibles si se agotan.

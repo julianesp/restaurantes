@@ -55,7 +55,7 @@ export interface WhatsAppOrder {
   notes?: string;
   /** Cómo paga el cliente (lib/payment-options.ts paymentNote) */
   payment?: string;
-  items: Array<{ name: string; quantity: number; price: number }>;
+  items: Array<{ name: string; quantity: number; price: number; details?: string[]; url?: string }>;
   total: number;
 }
 
@@ -66,7 +66,12 @@ export const createOrderMessage = (number: string, order: WhatsAppOrder) => {
   const lines = [
     "🛒 ¡Hola! Quiero hacer este pedido:",
     "",
-    ...order.items.map((i) => `• ${i.quantity} x ${i.name} — ${cop(i.price * i.quantity)}`),
+    ...order.items.flatMap((i) => [
+      `• ${i.quantity} x ${i.name} — ${cop(i.price * i.quantity)}`,
+      // Plato armado: lo que eligió y el enlace para verlo con fotos
+      ...(i.details ?? []).map((d) => `   ◦ ${d}`),
+      ...(i.url ? [`   📷 ${i.url}`] : []),
+    ]),
     "",
     `*Total: ${cop(order.total)}*`,
     "",

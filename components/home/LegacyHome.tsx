@@ -187,6 +187,15 @@ export default function LegacyHome() {
     setIsDishModalOpen(true);
   };
 
+  // ¿Hay almuerzo para armar publicado? Muestra el botón hacia /hoy
+  const [hasDailyMeal, setHasDailyMeal] = useState(false);
+  useEffect(() => {
+    fetch('/api/daily-meals')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((meals: unknown[]) => setHasDailyMeal(Array.isArray(meals) && meals.length > 0))
+      .catch(() => {});
+  }, []);
+
   // Cargar platos destacados desde la base de datos
   useEffect(() => {
     const loadFeaturedDishes = async () => {
@@ -374,6 +383,15 @@ export default function LegacyHome() {
                 <Utensils className="h-5 w-5" />
                 Ver menú completo
               </Link>
+              {hasDailyMeal && (
+                <Link
+                  href="/hoy"
+                  className="btn-press ml-0 mt-3 inline-flex items-center gap-2 rounded-full border border-white/40 px-7 py-3.5 font-semibold text-white hover:bg-white/10 sm:ml-3 sm:mt-0"
+                >
+                  <CookingPot className="h-5 w-5" />
+                  Arme su almuerzo de hoy
+                </Link>
+              )}
             </div>
           </div>
         </section>

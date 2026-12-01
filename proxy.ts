@@ -36,6 +36,8 @@ const isPublicRoute = createRouteMatcher([
   "/api/weekly-dishes(.*)",
   "/api/suggestions(.*)", // Buzón de sugerencias
   "/api/daily-specials(.*)", // Platos del día (lectura pública para el modal)
+  "/api/daily-meals(.*)", // Almuerzos armados del día (lectura pública; escrituras con adminCtx)
+  "/hoy(.*)", // Menú del día: el cliente arma su plato y ve el pedido con fotos
   "/api/permanent-dishes(.*)", // Platos permanentes (lectura pública para el modal)
   "/mesero(.*)", // Panel del mesero (protegido por PIN propio)
   "/api/waiters/verify", // Verificación de PIN de mesero

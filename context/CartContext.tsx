@@ -10,6 +10,10 @@ export interface CartItem {
   quantity: number;
   category?: string;
   image?: string;
+  /** Plato armado (almuerzo del día): lo que eligió el cliente, una línea por sección. */
+  details?: string[];
+  /** Enlace para ver ese plato con fotos (/hoy/pedido?…), se manda en el WhatsApp del pedido. */
+  url?: string;
 }
 
 interface CartContextType {
