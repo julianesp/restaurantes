@@ -1,6 +1,6 @@
 // lib/billing.ts: decide si un restaurante sirve contenido o queda bloqueado por falta de pago.
 
-import { addMonths, billingState, GRACE_DAYS, nextPeriod, type BillingInfo } from "@/lib/billing";
+import { addMonths, billingState, formatCop, GRACE_DAYS, MONTHLY_PRICE_COP, nextPeriod, priceFor, type BillingInfo } from "@/lib/billing";
 
 const NOW = new Date("2026-10-15T12:00:00.000Z");
 const days = (n: number) => new Date(NOW.getTime() + n * 86_400_000).toISOString();
@@ -93,5 +93,22 @@ describe("nextPeriod", () => {
   it("si ya venció empieza hoy (no se cobra el tiempo suspendido)", () => {
     const p = nextPeriod(info({ paid_until: days(-40) }), 1, NOW);
     expect(p.start).toBe(NOW.toISOString());
+  });
+});
+
+describe("priceFor", () => {
+  it("usa el precio especial válido y si no el general", () => {
+    expect(priceFor({ monthly_price_cop: 5_000 })).toBe(5_000);
+    expect(priceFor({ monthly_price_cop: null })).toBe(MONTHLY_PRICE_COP);
+    expect(priceFor({})).toBe(MONTHLY_PRICE_COP);
+    // Por debajo del mínimo de ePayco o con decimales no se usa
+    expect(priceFor({ monthly_price_cop: 4_999 })).toBe(MONTHLY_PRICE_COP);
+    expect(priceFor({ monthly_price_cop: 5_000.5 })).toBe(MONTHLY_PRICE_COP);
+    expect(billingState(info({ monthly_price_cop: 5_000, paid_until: days(10) }), NOW).price).toBe(5_000);
+  });
+
+  it("formatCop", () => {
+    expect(formatCop(69_900)).toBe("$69.900");
+    expect(formatCop(5_000)).toBe("$5.000");
   });
 });

@@ -1,6 +1,6 @@
 import { all, batch, first, newId, nowIso, run } from "@/lib/db";
 import { createCheckoutSession, platformCredentialsOrNull, validateTransaction } from "@/lib/epayco";
-import { MONTHLY_PRICE_COP, nextPeriod } from "@/lib/billing";
+import { nextPeriod, priceFor } from "@/lib/billing";
 import { invalidateTenantCache, type Tenant } from "@/lib/tenant";
 
 /** Marca de las transacciones de suscripción en ePayco (extra2) para distinguirlas de los pedidos. */
@@ -35,7 +35,8 @@ export function listPayments(restaurantId: string, limit = 24) {
  */
 export async function startSubscriptionCheckout(tenant: Tenant, email: string, origin: string) {
   const months = 1;
-  const amount = MONTHLY_PRICE_COP * months;
+  // Precio del restaurante (especial o general); la validación con ePayco compara contra este monto guardado
+  const amount = priceFor(tenant) * months;
   // Referencia propia, única y legible: BRSY-<slug>-<fecha>-<aleatorio>
   const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const reference = `BRSY-${tenant.slug}-${stamp}-${newId().slice(0, 8)}`.toUpperCase();

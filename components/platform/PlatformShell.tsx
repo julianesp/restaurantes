@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Store, Users, CreditCard, Receipt, BadgeCheck, RefreshCcw, HeartPulse, MousePointerClick,
-  BarChart3, History, Menu, X, PanelLeftClose, PanelLeftOpen,
+  BarChart3, History, CalendarClock, Menu, X, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
 import BrasayaLogo from "@/components/BrasayaLogo";
 import SignOutButton from "@/components/SignOutButton";
@@ -16,6 +16,7 @@ const NAV = [
   { href: "/panel/restaurantes", label: "Restaurantes", icon: Store },
   { href: "/panel/usuarios", label: "Usuarios", icon: Users },
   { href: "/panel/suscripciones", label: "Suscripciones", icon: CreditCard },
+  { href: "/panel/facturacion", label: "Facturación", icon: CalendarClock },
   { href: "/panel/cobros", label: "Historial de cobros", icon: Receipt },
   { href: "/panel/activar", label: "Registrar pago manual", icon: BadgeCheck },
   { href: "/panel/reconciliar", label: "Reconciliar ePayco", icon: RefreshCcw },

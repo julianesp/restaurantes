@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, CreditCard, Loader2, XCircle } from "lucide-react";
-import { formatBillingDate, MONTHLY_PRICE_LABEL, type BillingState } from "@/lib/billing";
+import { formatBillingDate, formatCop, type BillingState } from "@/lib/billing";
 
 interface Payment {
   id: string;
@@ -175,7 +175,7 @@ export default function SuscripcionPage() {
           ) : (
             <>
               <p className="mb-1 flex items-baseline gap-2">
-                <span className="text-3xl font-bold tabular-nums text-gray-950 dark:text-white">{MONTHLY_PRICE_LABEL}</span>
+                <span className="text-3xl font-bold tabular-nums text-gray-950 dark:text-white">{formatCop(data.price)}</span>
                 <span className="text-gray-600 dark:text-gray-400">COP al mes, todo incluido</span>
               </p>
               <p className="text-gray-600 dark:text-gray-300">

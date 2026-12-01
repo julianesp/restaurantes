@@ -10,7 +10,7 @@
  * whatsapp_messages: la dedupe_key evita repetir un aviso y el webhook actualiza su estado.
  */
 import { all, first, isUniqueViolation, nowIso, run } from "@/lib/db";
-import { billingState, formatBillingDate, MONTHLY_PRICE_LABEL } from "@/lib/billing";
+import { billingState, formatBillingDate, formatCop } from "@/lib/billing";
 import { tenantUrl } from "@/lib/tenant-host";
 import type { Tenant } from "@/lib/tenant";
 
@@ -213,7 +213,7 @@ export async function sendBillingReminders(now = new Date()): Promise<ReminderRe
 
   // all() ya convierte la columna settings de JSON a objeto
   const restaurants = await all<Tenant>(
-    `SELECT id, slug, name, status, plan, trial_ends_at, paid_until, owner_email, custom_domain, settings
+    `SELECT id, slug, name, status, plan, trial_ends_at, paid_until, owner_email, custom_domain, settings, monthly_price_cop
      FROM restaurants WHERE plan <> 'legacy'`
   );
 
@@ -224,14 +224,14 @@ export async function sendBillingReminders(now = new Date()): Promise<ReminderRe
     if (!reminder || !to) continue;
 
     try {
-      const accessUntil = billingState(tenant, now).accessUntil;
+      const { accessUntil, price } = billingState(tenant, now);
       const result = await deliver({
         restaurantId: tenant.id,
         kind: "recordatorio_pago",
         to,
         template: TEMPLATES.recordatorioPago,
         dedupeKey: `billing:${tenant.id}:${reminder.stage}:${accessUntil}`,
-        params: [tenant.name, reminder.text, MONTHLY_PRICE_LABEL, tenantUrl(tenant.slug, "/admin/suscripcion")],
+        params: [tenant.name, reminder.text, formatCop(price), tenantUrl(tenant.slug, "/admin/suscripcion")],
       });
       results.push({
         slug: tenant.slug,

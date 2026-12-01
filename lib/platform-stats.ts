@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@clerk/nextjs/server";
 import { all, first } from "@/lib/db";
 import { isPlatformAdmin } from "@/lib/tenant";
-import { billingState, MONTHLY_PRICE_COP, type BillingState } from "@/lib/billing";
+import { billingState, type BillingState } from "@/lib/billing";
+import type { LedgerPayment } from "@/lib/billing-overview";
 
 /**
  * Datos del panel de la plataforma (/panel). Solo lo leen páginas que llaman primero a
@@ -52,6 +53,7 @@ export interface PlatformRestaurant {
   paid_total: number;
   last_payment: string | null;
   members: number;
+  monthly_price_cop: number | null;
   billing: BillingState;
 }
 
@@ -61,7 +63,7 @@ export async function loadRestaurants(id?: string): Promise<PlatformRestaurant[]
   const since30 = new Date(Date.now() - 30 * DAY_MS).toISOString();
   const rows = await all<Omit<PlatformRestaurant, "billing">>(
     `SELECT r.id, r.slug, r.name, r.status, r.plan, r.trial_ends_at, r.paid_until, r.owner_email,
-            r.custom_domain, r.created_at, r.settings,
+            r.custom_domain, r.created_at, r.settings, r.monthly_price_cop,
             (SELECT COUNT(*) FROM menu_items i WHERE i.restaurant_id = r.id AND i.is_available = 1) AS items,
             (SELECT COUNT(*) FROM daily_specials d WHERE d.restaurant_id = r.id) AS specials,
             (SELECT COUNT(*) FROM restaurant_tables t WHERE t.restaurant_id = r.id) AS tables,
@@ -175,13 +177,13 @@ export function computeMetrics(rows: PlatformRestaurant[], now = new Date()): Pl
     trial,
     grace: by("grace"),
     suspended: by("suspended"),
-    mrr: active * MONTHLY_PRICE_COP,
+    mrr: real.filter((r) => r.billing.status === "active").reduce((s, r) => s + r.billing.price, 0),
     newToday: real.filter((r) => colombiaDay(new Date(r.created_at)) === today).length,
     newThisMonth: real.filter((r) => colombiaDay(new Date(r.created_at)).startsWith(month)).length,
     finishedTrial: finished.length,
     conversion: pct(converted, finished.length),
     churn: pct(lost, finished.length),
-    potential: trial * MONTHLY_PRICE_COP,
+    potential: real.filter((r) => r.billing.status === "trial").reduce((s, r) => s + r.billing.price, 0),
     withOrders: real.filter((r) => r.orders > 0).length,
     withoutMenu: real.filter((r) => r.items === 0).length,
   };
@@ -313,6 +315,18 @@ export const listAllPayments = (limit = 500) =>
      FROM subscription_payments p LEFT JOIN restaurants r ON r.id = p.restaurant_id
      ORDER BY p.created_at DESC LIMIT ?`,
     limit
+  );
+
+/**
+ * Cobros para /panel/facturacion: los creados desde `since` o cuyo periodo llega hasta `since`
+ * (un pago de 3 meses hecho antes del rango sigue cubriendo meses dentro de él).
+ */
+export const billingPayments = (since: string) =>
+  all<LedgerPayment>(
+    `SELECT id, restaurant_id, reference, amount, months, status, period_start, period_end, created_at
+     FROM subscription_payments WHERE created_at >= ? OR period_end >= ?
+     ORDER BY created_at DESC`,
+    since, since
   );
 
 // ---------------------------------------------------------------------------

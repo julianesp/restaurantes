@@ -1,8 +1,10 @@
 // applySubscriptionPayment: un webhook o una página de respuesta falsificados no deben dar acceso.
 
 import { fakeD1, type FakeCall } from "./mocks/cloudflare-workers";
-import { validateTransaction, type EpaycoTransaction } from "@/lib/epayco";
-import { applySubscriptionPayment } from "@/lib/subscriptions";
+import { createCheckoutSession, validateTransaction, type EpaycoTransaction } from "@/lib/epayco";
+import { applySubscriptionPayment, startSubscriptionCheckout } from "@/lib/subscriptions";
+import { MONTHLY_PRICE_COP } from "@/lib/billing";
+import type { Tenant } from "@/lib/tenant";
 
 jest.mock("@/lib/epayco", () => ({ validateTransaction: jest.fn(), createCheckoutSession: jest.fn(), platformCredentialsOrNull: () => null }));
 jest.mock("@/lib/tenant", () => ({ invalidateTenantCache: jest.fn() }));
@@ -146,4 +148,36 @@ it("pendiente en ePayco: no cambia nada", async () => {
   db();
   await expect(applySubscriptionPayment("777")).resolves.toEqual({ ok: true, status: "pending" });
   expect(writes()).toHaveLength(0);
+});
+
+describe("precio especial por restaurante", () => {
+  const checkout = createCheckoutSession as jest.MockedFunction<typeof createCheckoutSession>;
+  const tenant = (monthly_price_cop: number | null) =>
+    ({ id: "rest-pizza", slug: "pizza", name: "Pizza", status: "active", plan: "monthly", trial_ends_at: null, paid_until: null,
+       owner_email: "o@x.co", custom_domain: null, settings: {}, monthly_price_cop }) as Tenant;
+
+  beforeEach(() => {
+    checkout.mockReset();
+    checkout.mockResolvedValue({ sessionId: "sess-1" } as Awaited<ReturnType<typeof createCheckoutSession>>);
+    db();
+  });
+
+  it("el checkout cobra y guarda el precio especial del restaurante", async () => {
+    const res = await startSubscriptionCheckout(tenant(5_000), "o@x.co", "https://pizza.brasaya.com");
+    expect(res.amount).toBe(5_000);
+    expect(checkout.mock.calls[0][0]).toMatchObject({ amount: 5_000 });
+    const insert = fakeD1.calls.find((c) => c.sql.includes("INSERT INTO subscription_payments"))!;
+    expect(insert.params).toContain(5_000);
+  });
+
+  it("sin precio especial cobra el precio general", async () => {
+    const res = await startSubscriptionCheckout(tenant(null), "o@x.co", "https://pizza.brasaya.com");
+    expect(res.amount).toBe(MONTHLY_PRICE_COP);
+  });
+
+  it("un pago de 5.000 se aplica si coincide con el pendiente guardado", async () => {
+    validate.mockResolvedValue(tx({ amount: 5_000 }));
+    db({ ...pendingPayment, amount: 5_000 });
+    expect(await applySubscriptionPayment("777")).toMatchObject({ ok: true, status: "approved" });
+  });
 });

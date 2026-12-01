@@ -41,10 +41,12 @@ export interface Tenant {
   owner_email: string;
   custom_domain: string | null;
   settings: Record<string, unknown>;
+  /** Precio especial de la mensualidad (NULL = precio general, ver lib/billing.ts priceFor) */
+  monthly_price_cop: number | null;
 }
 
 const TENANT_COLUMNS =
-  "id, slug, name, status, plan, trial_ends_at, paid_until, owner_email, custom_domain, settings";
+  "id, slug, name, status, plan, trial_ends_at, paid_until, owner_email, custom_domain, settings, monthly_price_cop";
 
 // ---------------------------------------------------------------------------
 // Búsqueda con caché corta en memoria (por instancia)

@@ -11,6 +11,21 @@
 export const MONTHLY_PRICE_COP = 69_900;
 export const MONTHLY_PRICE_LABEL = "$69.900";
 
+/** Monto mínimo por transacción que acepta ePayco (Davipay): un precio especial no puede bajar de aquí. */
+export const MIN_PRICE_COP = 5_000;
+
+/** "$69.900": mismo formato en servidor y navegador. */
+export const formatCop = (n: number) => `$${new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 }).format(n)}`;
+
+/**
+ * Mensualidad de un restaurante: su precio especial (restaurants.monthly_price_cop) si tiene uno
+ * válido, o el precio general.
+ */
+export function priceFor(t: { monthly_price_cop?: number | null }): number {
+  const p = t.monthly_price_cop;
+  return typeof p === "number" && Number.isInteger(p) && p >= MIN_PRICE_COP ? p : MONTHLY_PRICE_COP;
+}
+
 /** Días de prueba gratis al registrarse (ver /api/platform/restaurants). */
 export const TRIAL_DAYS = 14;
 
@@ -34,10 +49,14 @@ export interface BillingInfo {
   status: string; // columna restaurants.status (suspensión manual: suspended / canceled)
   trial_ends_at: string | null;
   paid_until: string | null;
+  /** Precio especial de la mensualidad (NULL = precio general). */
+  monthly_price_cop?: number | null;
 }
 
 export interface BillingState {
   status: BillingStatus;
+  /** Mensualidad que paga este restaurante (ver priceFor). */
+  price: number;
   /** Hasta cuándo hay acceso pagado o de prueba (ISO), o null si no aplica. */
   accessUntil: string | null;
   /** Días que faltan para que venza el acceso (negativo si ya venció). */
@@ -57,18 +76,19 @@ const later = (a: string | null, b: string | null) => {
 };
 
 export function billingState(t: BillingInfo, now: Date = new Date()): BillingState {
+  const price = priceFor(t);
   // Suspensión o cancelación manual (desde la plataforma): siempre bloquea
   if (t.status === "suspended" || t.status === "canceled") {
-    return { status: "suspended", accessUntil: null, daysLeft: null, graceUntil: null, shouldWarn: true, blocked: true };
+    return { price, status: "suspended", accessUntil: null, daysLeft: null, graceUntil: null, shouldWarn: true, blocked: true };
   }
   if (t.plan === "legacy") {
-    return { status: "exempt", accessUntil: null, daysLeft: null, graceUntil: null, shouldWarn: false, blocked: false };
+    return { price, status: "exempt", accessUntil: null, daysLeft: null, graceUntil: null, shouldWarn: false, blocked: false };
   }
 
   const accessUntil = later(t.trial_ends_at, t.paid_until);
   if (!accessUntil) {
     // Sin fechas (datos antiguos): no bloquear, pero pedir el pago
-    return { status: "grace", accessUntil: null, daysLeft: null, graceUntil: null, shouldWarn: true, blocked: false };
+    return { price, status: "grace", accessUntil: null, daysLeft: null, graceUntil: null, shouldWarn: true, blocked: false };
   }
 
   const end = new Date(accessUntil);
@@ -77,6 +97,7 @@ export function billingState(t: BillingInfo, now: Date = new Date()): BillingSta
 
   if (now <= end) {
     return {
+      price,
       status: paidIsLatest ? "active" : "trial",
       accessUntil,
       daysLeft,
@@ -89,9 +110,9 @@ export function billingState(t: BillingInfo, now: Date = new Date()): BillingSta
   const graceEnd = new Date(end.getTime() + GRACE_DAYS * DAY_MS);
   const graceUntil = graceEnd.toISOString();
   if (now <= graceEnd) {
-    return { status: "grace", accessUntil, daysLeft, graceUntil, shouldWarn: true, blocked: false };
+    return { price, status: "grace", accessUntil, daysLeft, graceUntil, shouldWarn: true, blocked: false };
   }
-  return { status: "suspended", accessUntil, daysLeft, graceUntil, shouldWarn: true, blocked: true };
+  return { price, status: "suspended", accessUntil, daysLeft, graceUntil, shouldWarn: true, blocked: true };
 }
 
 /** Suma meses de calendario (31 de enero + 1 mes = último día de febrero). */

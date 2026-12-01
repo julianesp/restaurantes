@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AlertTriangle, Clock, Lock } from "lucide-react";
-import { formatBillingDate, GRACE_DAYS, MONTHLY_PRICE_LABEL, type BillingState } from "@/lib/billing";
+import { formatBillingDate, formatCop, GRACE_DAYS, type BillingState } from "@/lib/billing";
 
 /** Aviso en la parte superior del panel cuando la prueba o el mes pagado están por vencer o vencieron. */
 export function BillingBanner({ state }: { state: BillingState }) {
@@ -33,7 +33,7 @@ export function BillingBanner({ state }: { state: BillingState }) {
         href="/admin/suscripcion"
         className="btn-press rounded-full bg-primary-600 px-4 py-1.5 font-semibold text-white hover:bg-primary-700"
       >
-        Pagar {MONTHLY_PRICE_LABEL}
+        Pagar {formatCop(state.price)}
       </Link>
     </div>
   );
@@ -58,7 +58,7 @@ export function BillingBlocked({ state }: { state: BillingState }) {
           href="/admin/suscripcion"
           className="btn-press inline-flex rounded-full bg-primary-600 px-6 py-3 font-semibold text-white hover:bg-primary-700"
         >
-          Pagar {MONTHLY_PRICE_LABEL} y reactivar
+          Pagar {formatCop(state.price)} y reactivar
         </Link>
       </div>
     </div>
