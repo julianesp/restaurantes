@@ -40,12 +40,17 @@ const isPublicRoute = createRouteMatcher([
   "/mesero(.*)", // Panel del mesero (protegido por PIN propio)
   "/api/waiters/verify", // Verificación de PIN de mesero
   "/api/kitchen-chat", // Chat de cocina: lo autoriza staffCtx() (sesión de mesero o miembro del panel)
+  "/register", // Redirige a /registro (error de escritura frecuente)
   "/terminos", // Términos y condiciones de Brasaya
   "/privacidad", // Política de tratamiento de datos personales
 ]);
 
 // /cocina (vista del chef) exige sesión igual que /admin; su pertenencia se verifica en el layout de cada una
 const isAdminRoute = createRouteMatcher(["/admin(.*)", "/cocina(.*)"]);
+// Crear un restaurante: quien llega sin sesión casi siempre es nuevo, así que va a crear cuenta
+const isSignUpRoute = createRouteMatcher(["/registro(.*)"]);
+// Páginas que exigen sesión (fuera de /admin y /cocina): sin sesión se redirige a entrar en vez de un 404
+const isProtectedPage = createRouteMatcher(["/registro(.*)", "/panel(.*)", "/mi-tiquetera(.*)"]);
 const isApiAdminRoute = createRouteMatcher([
   "/api/menu/categories(.*)",
   "/api/menu/items(.*)",
@@ -107,7 +112,15 @@ export default clerkMiddleware(async (auth, req) => {
     return forward();
   }
 
-  // Para todas las demás rutas, requerir autenticación
+  // Páginas protegidas sin sesión (/registro, /panel…): a iniciar sesión (o a crear cuenta, en
+  // /registro) y de vuelta a la página. auth.protect() aquí responde un 404 en vez de redirigir.
+  if (!userId && isProtectedPage(req)) {
+    const target = new URL(isSignUpRoute(req) ? "/sign-up" : "/sign-in", req.url);
+    target.searchParams.set("redirect_url", req.url);
+    return NextResponse.redirect(target);
+  }
+
+  // Para todas las demás rutas, requerir autenticación (una ruta inexistente responde la 404 del sitio)
   await auth.protect();
   return forward();
 });

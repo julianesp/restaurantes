@@ -105,6 +105,31 @@ describe("protección de rutas", () => {
     expect(forwarded(write, "x-tenant-slug")).toBe("pizza");
   });
 
+  it("/registro sin sesión redirige a crear cuenta y vuelve a /registro", async () => {
+    const res = await proxy(auth, request("brasaya.com", "/registro"));
+    expect(res.status).toBe(307);
+    const loc = new URL(res.headers.get("location")!);
+    expect(loc.pathname).toBe("/sign-up");
+    expect(loc.searchParams.get("redirect_url")).toBe("https://brasaya.com/registro");
+  });
+
+  it("/panel sin sesión redirige a /sign-in (no un 404)", async () => {
+    const res = await proxy(auth, request("brasaya.com", "/panel/facturacion"));
+    expect(res.status).toBe(307);
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/sign-in");
+    expect(protect).not.toHaveBeenCalled();
+  });
+
+  it("una ruta inexistente sin sesión no manda a iniciar sesión (queda la 404)", async () => {
+    await expect(proxy(auth, request("brasaya.com", "/no-existe"))).rejects.toThrow(/404/);
+  });
+
+  it("/registro con sesión pasa", async () => {
+    userId = "user_1";
+    const res = await proxy(auth, request("brasaya.com", "/registro"));
+    expect(res.status).toBe(200);
+  });
+
   it("rutas no públicas exigen sesión (auth.protect)", async () => {
     await expect(proxy(auth, request("pizza.brasaya.com", "/api/statistics"))).rejects.toThrow();
     expect(protect).toHaveBeenCalled();
