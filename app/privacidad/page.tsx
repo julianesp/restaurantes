@@ -35,9 +35,9 @@ export default function PrivacidadPage() {
 
       <h2>3. Qué datos tratamos</h2>
       <ul>
-        <li><strong>Del restaurante y sus usuarios:</strong> nombre, correo, teléfono, datos del negocio (nombre, dirección, logo, redes), nombre y correo de los meseros, pagos de la suscripción (referencia, valor, fecha y medio de pago).</li>
-        <li><strong>De los clientes del restaurante:</strong> nombre, teléfono, correo cuando se pide, dirección y barrio de entrega, contenido del pedido o la reserva, notas y sugerencias.</li>
-        <li><strong>Datos técnicos:</strong> dirección IP y datos del navegador, usados para seguridad (por ejemplo, para limitar intentos de PIN) y para el funcionamiento del sitio.</li>
+        <li><strong>Del restaurante y sus usuarios:</strong> nombre, correo, teléfono, datos del negocio (nombre, dirección, logo, redes), nombre y correo de los meseros y cocineros, pagos de la suscripción (referencia, valor, fecha y medio de pago) y las llaves de la cuenta de ePayco del restaurante, guardadas cifradas.</li>
+        <li><strong>De los clientes del restaurante:</strong> nombre, teléfono, correo cuando se pide, dirección y barrio de entrega, contenido del pedido o la reserva, pedidos de mesa y sus notas, tiqueteras (nombre, correo, teléfono y consumos), sugerencias y calificaciones.</li>
+        <li><strong>Datos técnicos:</strong> dirección IP y datos del navegador, usados para seguridad (por ejemplo, para limitar intentos de PIN o de pago) y para el funcionamiento del sitio; registro de los mensajes que la plataforma envía al restaurante; y visitas al sitio de Brasaya (país y página, sin guardar la IP).</li>
       </ul>
       <p>
         <strong>No guardamos datos de tarjetas ni de cuentas bancarias.</strong> Los pagos los procesa ePayco directamente. No

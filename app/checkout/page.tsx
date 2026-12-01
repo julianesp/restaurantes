@@ -6,9 +6,10 @@ import Navbar from "../../components/Navbar/page";
 import Footer from "../../containers/Footer/page";
 import { useCart } from "../../context/CartContext";
 import { createPaymentLink, generatePaymentReference } from "../../utils/epayco";
+import { DELIVERY_FEE_COP } from "@/lib/order-pricing";
+import DataNotice from "@/components/DataNotice";
 import { createOrderMessage } from "../../utils/whatsapp";
 import { useBranding } from "@/context/TenantContext";
-import Link from "next/link";
 import PaymentChoice from "@/components/PaymentChoice";
 import { paymentNote, paymentOptions, type PaymentOptionId } from "@/lib/payment-options";
 import {
@@ -55,7 +56,7 @@ export default function CheckoutPage() {
     return `$${price.toLocaleString("es-CO")}`;
   };
 
-  const deliveryCost = 3000;
+  const deliveryCost = DELIVERY_FEE_COP;
   const subtotal = getCartTotal();
   const total = subtotal + deliveryCost;
 
@@ -112,6 +113,9 @@ export default function CheckoutPage() {
 
       // Crear enlace de pago en Wompi
       const paymentData = await createPaymentLink({
+        kind: 'pedido',
+        items: cart.map((item) => ({ id: item.id, quantity: item.quantity })),
+        delivery: true,
         amount: total,
         currency: 'COP',
         reference: reference,
@@ -129,6 +133,19 @@ export default function CheckoutPage() {
         formData,
         total,
         timestamp: Date.now(),
+      }));
+      // La página de regreso (/payment/success) lee "pedido_<referencia>" para avisar al restaurante
+      localStorage.setItem(`pedido_${reference}`, JSON.stringify({
+        nombre: formData.name,
+        telefono: formData.phone,
+        direccion: formData.address,
+        barrio: formData.city,
+        notas: formData.notes,
+        tipoServicio: 'domicilio',
+        items: [...cart.map((item) => ({ name: item.name, quantity: item.quantity })), { name: 'Envío', quantity: 1 }],
+        total,
+        reference,
+        createdAt: new Date().toISOString(),
       }));
 
       // Abrir checkout de ePayco con el sessionId
@@ -388,10 +405,7 @@ export default function CheckoutPage() {
                   {isProcessing ? "Procesando..." : selectedPayment === "online" ? "Pagar en línea" : "Enviar pedido por WhatsApp"}
                 </button>
 
-                <p className="text-xs text-center text-gray-500 dark:text-gray-400 mt-4">
-                  Al confirmar aceptas la{" "}
-                  <Link href="/privacidad" className="underline hover:text-primary-600">política de tratamiento de datos</Link>
-                </p>
+                <DataNotice className="mt-4" />
               </div>
             </div>
           </div>

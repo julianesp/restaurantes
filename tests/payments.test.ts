@@ -56,8 +56,15 @@ beforeEach(() => {
   global.fetch = fetchMock as unknown as typeof fetch;
   fakeEpayco();
   validation = null;
-  db = sqliteD1(["0004_rate_limits.sql", "0005_payments_waiter_sessions.sql"]);
+  db = sqliteD1(["0004_rate_limits.sql", "0005_payments_waiter_sessions.sql", "0010_daily_meals.sql"]);
   db.exec("INSERT INTO restaurants (id, slug, name, settings) VALUES ('rest-pizza', 'pizza', 'Pizza', '{\"phone\":\"300\"}')");
+  db.exec(`
+    CREATE TABLE menu_items (id TEXT PRIMARY KEY, restaurant_id TEXT, name TEXT, price TEXT, is_available INTEGER DEFAULT 1);
+    CREATE TABLE daily_specials (id TEXT PRIMARY KEY, restaurant_id TEXT, name TEXT, price TEXT, available INTEGER DEFAULT 1);
+    INSERT INTO menu_items VALUES ('pizza-1', 'rest-pizza', 'Pizza grande', '$25.000', 1), ('oculta', 'rest-pizza', 'Oculta', '$9.000', 0),
+                                  ('ajena', 'otro-rest', 'De otro', '$1.000', 1);
+    INSERT INTO daily_specials VALUES ('jugo', 'rest-pizza', 'Jugo', '$5.000', 1);
+  `);
   jest.spyOn(console, "error").mockImplementation(() => {});
   jest.spyOn(console, "log").mockImplementation(() => {});
   process.env.NEXT_PUBLIC_EPAYCO_PUBLIC_KEY = "pub_PLATAFORMA";
@@ -108,7 +115,10 @@ describe("POST /api/epayco/create-payment", () => {
       new Request("https://pizza.brasaya.com/api/epayco/create-payment", {
         method: "POST",
         headers: { "content-type": "application/json", "cf-connecting-ip": ip },
-        body: JSON.stringify({ amount: 25000, reference: "PEDIDO-1", description: "Pedido", ...body }),
+        body: JSON.stringify({
+          kind: "pedido", items: [{ id: "pizza-1", quantity: 1 }], amount: 25000,
+          reference: "PEDIDO-AB12CD-1764600000000", description: "Pedido", ...body,
+        }),
       }),
     );
 
@@ -135,10 +145,67 @@ describe("POST /api/epayco/create-payment", () => {
     expect(JSON.parse(session[1].body as string).response).toBe("https://pizza.brasaya.com/payment/success");
   });
 
-  it("rechaza montos no válidos", async () => {
+  const sessionAmount = () => {
+    const session = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/session/create"))!;
+    return Number(JSON.parse(session[1].body as string).amount);
+  };
+
+  it("cobra lo que valen los platos guardados aunque el navegador diga otro precio", async () => {
     await savePaymentAccount(tenant, { publicKey: PUBLIC, privateKey: PRIVATE });
-    expect((await pay({ amount: -5 })).status).toBe(400);
-    expect((await pay({ amount: "abc" })).status).toBe(400);
+    fetchMock.mockClear();
+    const res = await pay({ items: [{ id: "pizza-1", quantity: 2, price: "$1" }, { id: "jugo", quantity: 1 }], amount: undefined });
+    expect(res.status).toBe(200);
+    expect(sessionAmount()).toBe(55000);
+    await expect(res.json()).resolves.toMatchObject({ amount: 55000 });
+  });
+
+  it("si el total que vio el cliente no coincide, no crea el cobro", async () => {
+    await savePaymentAccount(tenant, { publicKey: PUBLIC, privateKey: PRIVATE });
+    fetchMock.mockClear();
+    const res = await pay({ amount: 1000 });
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toMatchObject({ amount: 25000 });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/session/create"))).toBe(false);
+  });
+
+  it("rechaza platos ocultos, de otro restaurante o inventados", async () => {
+    await savePaymentAccount(tenant, { publicKey: PUBLIC, privateKey: PRIVATE });
+    for (const id of ["oculta", "ajena", "nada"]) {
+      expect((await pay({ items: [{ id, quantity: 1 }], amount: undefined })).status).toBe(409);
+    }
+  });
+
+  it("suma el domicilio solo si se pide y la reserva cobra el anticipo fijo", async () => {
+    await savePaymentAccount(tenant, { publicKey: PUBLIC, privateKey: PRIVATE });
+    fetchMock.mockClear();
+    await pay({ delivery: true, amount: 28000 });
+    expect(sessionAmount()).toBe(28000);
+    fetchMock.mockClear();
+    const res = await pay({ kind: "reserva", items: undefined, amount: undefined, reference: "RESERVA-AB12CD-1764600000000" });
+    expect(res.status).toBe(200);
+    expect(sessionAmount()).toBe(10000);
+    const session = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/session/create"))!;
+    expect(JSON.parse(session[1].body as string).extras.extra2).toBe("reserva");
+  });
+
+  it("cobra el almuerzo armado con el precio de lo elegido", async () => {
+    await savePaymentAccount(tenant, { publicKey: PUBLIC, privateKey: PRIVATE });
+    const sections = [
+      { id: "prot", title: "Proteína", mode: "one", options: [{ id: "poll", name: "Pollo", image: null, extra: 0 }, { id: "res1", name: "Res", image: null, extra: 3000 }] },
+    ];
+    db.prepare("INSERT INTO daily_meals (id, restaurant_id, name, price, sections, available) VALUES ('m1', 'rest-pizza', 'Almuerzo', 15000, ?, 1)").run(JSON.stringify(sections));
+    fetchMock.mockClear();
+    expect((await pay({ items: [{ id: "meal:m1:prot.res1", quantity: 2 }], amount: 36000 })).status).toBe(200);
+    expect(sessionAmount()).toBe(36000);
+    db.exec("UPDATE daily_meals SET available = 0");
+    expect((await pay({ items: [{ id: "meal:m1:prot.res1", quantity: 1 }], amount: undefined })).status).toBe(409);
+  });
+
+  it("rechaza pedidos vacíos, cantidades no válidas y referencias raras", async () => {
+    await savePaymentAccount(tenant, { publicKey: PUBLIC, privateKey: PRIVATE });
+    expect((await pay({ items: [] })).status).toBe(400);
+    expect((await pay({ items: [{ id: "pizza-1", quantity: -2 }] })).status).toBe(400);
+    expect((await pay({ reference: "BRSY-pizza-1" })).status).toBe(400);
   });
 
   it("limita las sesiones de pago por IP", async () => {
@@ -187,6 +254,59 @@ describe("webhook de pedidos", () => {
     validation = { x_ref_payco: "999", x_cod_response: 1, x_amount: "25000", x_extra3: "pizza", x_test_request: "TRUE" };
     await webhook(forged);
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe("avisos de pedido y reserva pagados (página de regreso)", () => {
+  let order: typeof import("@/app/api/notify-order/route");
+  let reservation: typeof import("@/app/api/notify-reservation/route");
+  let notifyOrder: jest.Mock;
+  let notifyReservation: jest.Mock;
+  beforeAll(() => {
+    order = require("@/app/api/notify-order/route");
+    reservation = require("@/app/api/notify-reservation/route");
+    notifyOrder = require("@/lib/notificationService").notifyNewOrder;
+    notifyReservation = require("@/lib/notificationService").notifyNewReservation;
+  });
+  beforeEach(() => {
+    notifyOrder.mockClear();
+    notifyReservation.mockClear();
+  });
+
+  const post = (r: { POST: (req: Request) => Promise<Response> }, body: object) =>
+    r.POST(new Request("https://pizza.brasaya.com/api/x", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+  const orderBody = { reference: "PEDIDO-X", items: [{ name: "Pizza", quantity: 9 }], total: 999999, transactionId: "999", customerName: "Ana" };
+
+  it("sin pago confirmado por ePayco no avisa al restaurante", async () => {
+    expect((await post(order, { ...orderBody, transactionId: undefined })).status).toBe(402);
+    validation = null;
+    expect((await post(order, orderBody)).status).toBe(402);
+    validation = { x_ref_payco: "999", x_cod_response: 3, x_amount: "25000", x_id_invoice: "PEDIDO-X", x_extra3: "pizza" };
+    expect((await post(order, orderBody)).status).toBe(402);
+    expect(notifyOrder).not.toHaveBeenCalled();
+  });
+
+  it("no acepta el pago de otra referencia o de otro restaurante", async () => {
+    validation = { x_ref_payco: "999", x_cod_response: 1, x_amount: "25000", x_id_invoice: "PEDIDO-OTRO", x_extra3: "pizza" };
+    expect((await post(order, orderBody)).status).toBe(402);
+    validation = { x_ref_payco: "999", x_cod_response: 1, x_amount: "25000", x_id_invoice: "PEDIDO-X", x_extra3: "burger" };
+    expect((await post(order, orderBody)).status).toBe(402);
+    expect(notifyOrder).not.toHaveBeenCalled();
+  });
+
+  it("con pago confirmado avisa con el total que cobró ePayco, no el del navegador", async () => {
+    validation = { x_ref_payco: "999", x_cod_response: 1, x_amount: "25000", x_id_invoice: "PEDIDO-X", x_extra3: "pizza" };
+    expect((await post(order, orderBody)).status).toBe(200);
+    expect(notifyOrder).toHaveBeenCalledWith(expect.objectContaining({ total: 25000 }), expect.anything());
+  });
+
+  it("la reserva pagada también exige la confirmación de ePayco", async () => {
+    const body = { reference: "RESERVA-X", customerName: "Ana", transactionId: "999" };
+    validation = null;
+    expect((await post(reservation, body)).status).toBe(402);
+    validation = { x_ref_payco: "999", x_cod_response: 1, x_amount: "10000", x_id_invoice: "RESERVA-X", x_extra3: "pizza" };
+    expect((await post(reservation, body)).status).toBe(200);
+    expect(notifyReservation).toHaveBeenCalledTimes(1);
   });
 });
 

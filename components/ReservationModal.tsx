@@ -3,8 +3,10 @@
 import { useState, useEffect } from "react";
 import { X, Calendar, Users, Clock, User, Phone, CreditCard, Loader2 } from "lucide-react";
 import { createPaymentLink, generatePaymentReference, formatCOP } from "../utils/epayco";
+import { RESERVATION_FEE_COP } from "@/lib/order-pricing";
 import { createReservationDetailsMessage } from "../utils/whatsapp";
 import { useBranding } from "@/context/TenantContext";
+import DataNotice from "@/components/DataNotice";
 import ModalPortal from "@/components/ModalPortal";
 
 interface ReservationModalProps {
@@ -26,7 +28,7 @@ const ReservationModal = ({ isOpen, onClose }: ReservationModalProps) => {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
-  const RESERVATION_FEE = 10000; // $10,000 COP
+  const RESERVATION_FEE = RESERVATION_FEE_COP;
 
   useEffect(() => {
     const script = document.createElement("script");
@@ -134,6 +136,7 @@ const ReservationModal = ({ isOpen, onClose }: ReservationModalProps) => {
 
       // Crear enlace de pago en Wompi
       const paymentData = await createPaymentLink({
+        kind: 'reserva',
         amount: RESERVATION_FEE,
         currency: 'COP',
         reference,
@@ -383,6 +386,7 @@ const ReservationModal = ({ isOpen, onClose }: ReservationModalProps) => {
               )}
             </button>
           </div>
+            <DataNotice className="mt-3" />
         </form>
       </div>
     </div>

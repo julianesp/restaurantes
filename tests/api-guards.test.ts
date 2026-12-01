@@ -15,13 +15,13 @@ const API_DIR = join(ROOT, "app/api");
 const PUBLIC_WRITES: Record<string, string> = {
   "app/api/epayco/webhook POST": "solo confía en validateTransaction() contra la API de ePayco",
   "app/api/whatsapp/webhook POST": "firma HMAC verifySignature()",
-  "app/api/notify-order POST": "aviso de pedido del cliente; tope de 60/h en lib/whatsapp.ts",
-  "app/api/notify-reservation POST": "reserva hecha por el cliente; límite de envíos",
+  "app/api/notify-order POST": "aviso de pedido pagado; solo con pago confirmado por ePayco (lib/customer-payment.ts) y 10 por IP cada 15 min",
+  "app/api/notify-reservation POST": "reserva pagada; solo con pago confirmado por ePayco (lib/customer-payment.ts) y límite de envíos",
   "app/api/orders/table POST": "pedido desde la mesa por QR",
   "app/api/suggestions POST": "buzón público de sugerencias; límite de envíos",
   "app/api/waiters/verify POST": "PIN del mesero, con límite de intentos (lib/rate-limit.ts)",
   "app/api/waiters/verify DELETE": "solo cierra la sesión del token que se envía",
-  "app/api/epayco/create-payment POST": "pago del cliente con la cuenta ePayco del restaurante; límite de envíos",
+  "app/api/epayco/create-payment POST": "pago del cliente con la cuenta ePayco del restaurante; el monto lo calcula el servidor (lib/order-pricing.ts); límite de envíos",
   "app/api/platform/restaurants POST": "registro de restaurante: exige currentUser() de Clerk",
   "app/api/platform/visit POST": "visita anónima a la landing: sin datos personales, límite de 30/h por IP",
 };

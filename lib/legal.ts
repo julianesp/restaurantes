@@ -16,8 +16,8 @@ export const LEGAL = {
   whatsapp: "573174503604",
   whatsappLabel: "+57 317 450 3604",
   /** Versión vigente de los documentos (se guarda al aceptar los términos en /registro) */
-  version: "2026-10-30",
-  updatedLabel: "30 de octubre de 2026",
+  version: "2026-12-01",
+  updatedLabel: "1 de diciembre de 2026",
 };
 
 export const LEGAL_WHATSAPP_URL = `https://wa.me/${LEGAL.whatsapp}?text=${encodeURIComponent("Hola, tengo una consulta sobre Brasaya.")}`;

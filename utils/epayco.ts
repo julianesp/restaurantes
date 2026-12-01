@@ -9,6 +9,13 @@ export const EPAYCO_CONFIG = {
 };
 
 export interface PaymentLinkParams {
+  /** Pedido (el servidor cobra lo que valen `items`) o anticipo de reserva (monto fijo). */
+  kind: 'pedido' | 'reserva';
+  /** Platos del carrito: solo id y cantidad; el precio lo pone el servidor. */
+  items?: Array<{ id: string | number; quantity: number }>;
+  /** Suma el domicilio al total. */
+  delivery?: boolean;
+  /** Total que vio el cliente: si no coincide con el del servidor, no se cobra. */
   amount: number;
   currency: 'COP';
   reference: string;
@@ -30,6 +37,9 @@ export async function createPaymentLink(params: PaymentLinkParams) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
+        kind: params.kind,
+        items: params.items?.map((i) => ({ id: String(i.id), quantity: i.quantity })),
+        delivery: params.delivery === true,
         amount: params.amount,
         currency: params.currency,
         reference: params.reference,

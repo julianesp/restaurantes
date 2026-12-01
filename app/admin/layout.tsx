@@ -5,6 +5,7 @@ import { getStaffMember, getTenant, getTenantRole, getVerifiedEmails, isFallback
 import { platformUrl, tenantUrl } from "@/lib/tenant-host";
 import { first } from "@/lib/db";
 import { billingState } from "@/lib/billing";
+import { LEGAL } from "@/lib/legal";
 
 /** Lleva al /admin del restaurante del que la cuenta es miembro (dueño, admin o equipo), o a /registro. */
 async function redirectToOwnRestaurant(): Promise<never> {
@@ -68,8 +69,11 @@ export default async function AdminLayout({
   // Estado de la suscripción: aviso de pago o bloqueo del panel (ver lib/billing.ts)
   const billing = billingState(tenant);
 
+  // Términos nuevos sin aceptar: aviso con botón para dejar constancia
+  const termsUpdated = tenant.settings?.terms_version === LEGAL.version ? null : LEGAL.updatedLabel;
+
   return (
-    <AdminShell user={serializedUser} billing={billing}>
+    <AdminShell user={serializedUser} billing={billing} termsUpdated={termsUpdated}>
       {children}
     </AdminShell>
   );

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { notifyNewReservation, targetFor } from '../../../lib/notificationService';
 import { publicCtx } from '@/lib/tenant';
 import { limitRequest } from '@/lib/rate-limit';
+import { verifiedCustomerPayment } from '@/lib/customer-payment';
 
 export async function POST(request: Request) {
   try {
@@ -18,6 +19,11 @@ export async function POST(request: Request) {
 
     if (!reference || !customerName) {
       return NextResponse.json({ error: 'Faltan datos de la reserva' }, { status: 400 });
+    }
+
+    // El aviso dice que el anticipo está pagado: solo se envía si ePayco lo confirma
+    if (!(await verifiedCustomerPayment(ctx.tenant, reference, transactionId))) {
+      return NextResponse.json({ error: 'Pago no confirmado' }, { status: 402 });
     }
 
     await notifyNewReservation({

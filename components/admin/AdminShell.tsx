@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import AdminNavbar from "@/components/admin/AdminNavbar";
 import { BillingBanner, BillingBlocked } from "@/components/admin/BillingNotice";
 import type { BillingState } from "@/lib/billing";
+import TermsNotice from "@/components/admin/TermsNotice";
 
 type User = Parameters<typeof AdminNavbar>[0]["user"];
 
@@ -14,10 +15,13 @@ const STORAGE_KEY = "admin-sidebar-hidden";
 export default function AdminShell({
   user,
   billing,
+  termsUpdated,
   children,
 }: {
   user: User;
   billing: BillingState;
+  /** Fecha de los términos nuevos que este restaurante aún no ha aceptado (null = al día). */
+  termsUpdated?: string | null;
   children: React.ReactNode;
 }) {
   const [hidden, setHidden] = useState(false);
@@ -50,6 +54,7 @@ export default function AdminShell({
         className={`pt-12 transition-[padding] duration-200 ${hidden ? "md:pt-14 md:pl-0" : "md:pt-0 md:pl-64"}`}
       >
         {!blocked && pathname !== "/admin/suscripcion" && <BillingBanner state={billing} />}
+        {termsUpdated && <TermsNotice updatedLabel={termsUpdated} />}
         {blocked ? <BillingBlocked state={billing} /> : children}
       </main>
     </div>

@@ -30,6 +30,7 @@ import Swal from "sweetalert2";
 import { useBranding } from "@/context/TenantContext";
 import { createOrderMessage } from "../utils/whatsapp";
 import { flyToCart } from "@/lib/fly-to-cart";
+import DataNotice from "@/components/DataNotice";
 import ModalPortal from "@/components/ModalPortal";
 
 interface OrderModalProps {
@@ -312,6 +313,8 @@ const OrderModal = ({ isOpen, onClose }: OrderModalProps) => {
 
       // Crear enlace de pago en ePayco
       const paymentData = await createPaymentLink({
+        kind: "pedido",
+        items: cart.map((item) => ({ id: item.id, quantity: item.quantity })),
         amount: totalAmount,
         currency: "COP",
         reference,
@@ -865,6 +868,7 @@ const OrderModal = ({ isOpen, onClose }: OrderModalProps) => {
                 )}
               </button>
             </div>
+            <DataNotice className="mt-3" />
           </form>
         )}
       </div>

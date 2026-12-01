@@ -1,6 +1,7 @@
 import Link from "next/link";
 import LegalPage, { LegalIdentity } from "@/components/legal/LegalPage";
 import { GRACE_DAYS, MONTHLY_PRICE_LABEL, TRIAL_DAYS } from "@/lib/billing";
+import { LEGAL, LEGAL_WHATSAPP_URL } from "@/lib/legal";
 
 export const metadata = {
   title: "Términos y condiciones · Brasaya",
@@ -89,19 +90,50 @@ export default function TerminosPage() {
       </ul>
       <p>Brasaya puede suspender una cuenta que incumpla estas reglas, avisando al restaurante cuando sea posible.</p>
 
-      <h2>8. Datos personales</h2>
+      <h2>8. Datos que guarda Brasaya</h2>
+      <p>
+        Para que la plataforma funcione, Brasaya <strong>guarda y procesa datos personales</strong> de los restaurantes, de sus
+        usuarios y de los clientes que usan el sitio de cada restaurante. Lo decimos aquí de forma clara para que lo sepa antes de
+        usar el servicio:
+      </p>
+      <ul>
+        <li>
+          <strong>Del restaurante y su equipo:</strong> nombre y datos del negocio, correo y nombre de los dueños,
+          administradores, meseros y cocineros, teléfono y WhatsApp de contacto, historial de pagos de la suscripción y las llaves
+          de su cuenta de ePayco (guardadas cifradas).
+        </li>
+        <li>
+          <strong>De los clientes del restaurante:</strong> nombre, teléfono, correo, dirección y barrio de entrega cuando hacen un
+          pedido, una reserva o un pago en línea; los pedidos de mesa y sus notas; las tiqueteras (nombre, correo, teléfono y
+          consumos) y las sugerencias o calificaciones que dejen. Los pedidos que se envían por WhatsApp pasan por el sitio para
+          armar el mensaje y llegan al restaurante.
+        </li>
+        <li>
+          <strong>Datos técnicos:</strong> dirección IP y datos del navegador para seguridad (por ejemplo, limitar intentos de PIN
+          o de pago), registro de los mensajes que la plataforma envía al restaurante, y visitas al sitio de Brasaya (país y página,
+          sin guardar la IP).
+        </li>
+      </ul>
       <p>
         Brasaya trata los datos de los restaurantes y sus usuarios como <strong>responsable</strong>, y los datos de los clientes
         de cada restaurante como <strong>encargado</strong>, por cuenta y bajo las instrucciones del restaurante, que es su
-        responsable. El restaurante debe obtener la autorización de sus clientes cuando la ley lo exija. El detalle está en la{" "}
-        <Link href="/privacidad">Política de tratamiento de datos personales</Link>.
+        responsable. No vendemos datos personales ni los usamos para publicidad de terceros. El restaurante debe informar a sus
+        clientes y obtener su autorización cuando la ley lo exija; los formularios de pedido y reserva del sitio muestran un aviso
+        con el enlace a nuestra política.
+      </p>
+      <p>
+        <strong>Al crear una cuenta, y al seguir usando Brasaya, el restaurante declara que conoce y acepta que se guarden y traten
+        estos datos</strong> en los términos de esta sección y de la{" "}
+        <Link href="/privacidad">Política de tratamiento de datos personales</Link>, donde están las finalidades, con quién se
+        comparten, cuánto tiempo se conservan y cómo pedir que se consulten, corrijan o borren.
       </p>
 
       <h2>9. Disponibilidad y soporte</h2>
       <p>
         Trabajamos para que la plataforma esté disponible todo el tiempo, pero puede haber interrupciones por mantenimiento,
         fallas de proveedores (alojamiento, ePayco, WhatsApp, Telegram) o causas fuera de nuestro control. El soporte se presta en
-        español por WhatsApp en horario hábil.
+        español por WhatsApp al <a href={LEGAL_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">{LEGAL.whatsappLabel}</a> en
+        horario hábil; también está el botón &quot;Soporte&quot; en el panel del restaurante.
       </p>
 
       <h2>10. Terminación y conservación de datos</h2>

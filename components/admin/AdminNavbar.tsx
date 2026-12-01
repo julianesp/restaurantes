@@ -22,11 +22,13 @@ import {
   PanelLeftOpen,
   CreditCard,
   QrCode,
+  LifeBuoy,
 } from "lucide-react";
 import { useState } from "react";
 import { UserButton } from "@clerk/nextjs";
 import AdminThemeToggle from "@/components/admin/AdminThemeToggle";
 import SignOutButton from "@/components/SignOutButton";
+import { LEGAL } from "@/lib/legal";
 
 interface AdminNavbarProps {
   user: {
@@ -130,6 +132,13 @@ const navItems = [
     name: "Configuración",
     href: "/admin/configuracion",
     icon: Settings,
+  },
+  {
+    // Ayuda directa por WhatsApp con Brasaya
+    name: "Soporte",
+    href: `https://wa.me/${LEGAL.whatsapp}?text=${encodeURIComponent("Hola, necesito ayuda con mi restaurante en Brasaya.")}`,
+    icon: LifeBuoy,
+    external: true,
   },
 ];
 
