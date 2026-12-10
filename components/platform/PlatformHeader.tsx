@@ -89,7 +89,7 @@ export default function PlatformHeader() {
               key={s.href}
               href={s.href}
               onClick={() => setOpen(false)}
-              className="block rounded-xl px-4 py-3 text-base font-medium text-stone-900 hover:bg-white/60 dark:text-stone-100 dark:hover:bg-white/10"
+              className="text-outline-black block rounded-xl px-4 py-3 text-base font-semibold hover:bg-white/30 dark:hover:bg-white/10"
             >
               {s.label}
             </a>
@@ -97,7 +97,7 @@ export default function PlatformHeader() {
           <div className="my-1 border-t border-stone-900/10 dark:border-white/10" />
           <a
             href="/admin"
-            className="block rounded-xl px-4 py-3 text-base font-semibold text-primary-700 hover:bg-white/60 dark:text-primary-300 dark:hover:bg-white/10"
+            className="text-outline-black block rounded-xl px-4 py-3 text-center text-base font-bold hover:bg-white/30 dark:hover:bg-white/10"
           >
             Iniciar sesión
           </a>
