@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CreditCard, CheckCircle2, ExternalLink } from "lucide-react";
+import { CreditCard, CheckCircle2, ExternalLink, MessageCircle, ChevronDown } from "lucide-react";
+import { useBranding } from "@/context/TenantContext";
+import { LEGAL } from "@/lib/legal";
+import { tenantUrl } from "@/lib/tenant-host";
 
 // Cuenta de ePayco del restaurante (/api/tenant/payments). Los pagos de los clientes llegan
 // directo a esa cuenta; sin ella, los pedidos y reservas se envían por WhatsApp.
@@ -22,6 +25,13 @@ export default function PaymentAccountSettings() {
   const [privateKey, setPrivateKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "error"; text: string } | null>(null);
+  // El formulario de llaves queda escondido: lo normal es pedirle al desarrollador que lo configure
+  const [showKeys, setShowKeys] = useState(false);
+  const { name, slug } = useBranding();
+  const devMessage =
+    `Hola, soy del restaurante ${name} (${tenantUrl(slug).replace(/\/$/, "")}). ` +
+    "Queremos implementar los pagos en línea con Davipay (ePayco) en Brasaya.";
+  const devUrl = `https://wa.me/${LEGAL.whatsapp}?text=${encodeURIComponent(devMessage)}`;
 
   useEffect(() => {
     fetch("/api/tenant/payments")
@@ -74,12 +84,10 @@ export default function PaymentAccountSettings() {
   return (
     <section id="pagos" className="mt-10 space-y-3 border-t border-gray-200 dark:border-gray-700 pt-8">
       <h2 className="flex items-center gap-2 font-semibold text-gray-900 dark:text-white">
-        <CreditCard className="w-5 h-5" /> Pagos en línea (ePayco)
+        <CreditCard className="w-5 h-5" /> Pagos en línea (Davipay · ePayco)
       </h2>
       <p className="text-sm text-gray-600 dark:text-gray-300">
-        Conecta <strong>tu propia cuenta de ePayco</strong> para que tus clientes paguen pedidos y reservas en línea. El dinero
-        llega directo a tu cuenta; Brasaya no lo recibe ni cobra comisión sobre tus ventas. Mientras no la conectes, los pedidos
-        llegan a tu WhatsApp y se pagan al recibir.
+        Tus clientes pagan con tarjeta, PSE o Nequi y el dinero llega directo a tu cuenta, sin comisión de Brasaya.
       </p>
 
       {status === null && !message && <p className="text-sm text-gray-500">Cargando…</p>}
@@ -106,7 +114,33 @@ export default function PaymentAccountSettings() {
         </div>
       )}
 
-      {status && (!status.configured || editing) && (
+      {status && !status.configured && !editing && (
+        <div className="space-y-3">
+          <a
+            href={devUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-press inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-6 py-3 font-semibold text-[#0b2e18] hover:bg-[#1ebe5b]"
+          >
+            <MessageCircle className="h-5 w-5" />
+            Escribir al desarrollador
+          </a>
+          <p className="text-xs text-gray-500">
+            Se abre WhatsApp con un mensaje listo para pedir que activemos los pagos en línea de tu restaurante.
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowKeys((v) => !v)}
+            aria-expanded={showKeys}
+            className="inline-flex items-center gap-1 text-sm text-gray-600 underline underline-offset-2 dark:text-gray-300"
+          >
+            Ya tengo mis llaves de ePayco
+            <ChevronDown className={`h-4 w-4 transition-transform ${showKeys ? "rotate-180" : ""}`} />
+          </button>
+        </div>
+      )}
+
+      {status && ((!status.configured && showKeys) || editing) && (
         <form onSubmit={save} className="space-y-3">
           <ol className="list-decimal list-inside text-sm text-gray-600 dark:text-gray-300 space-y-1">
             <li>
