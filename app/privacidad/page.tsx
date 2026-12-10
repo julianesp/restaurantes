@@ -68,7 +68,7 @@ export default function PrivacidadPage() {
         <li><strong>Cloudflare</strong> (alojamiento, base de datos y archivos).</li>
         <li><strong>Clerk</strong> (inicio de sesión de los usuarios del restaurante).</li>
         <li><strong>ePayco</strong> (pagos de la suscripción y, cuando el restaurante lo conecta, pagos de sus clientes).</li>
-        <li><strong>Meta (WhatsApp)</strong> y <strong>Telegram</strong> (avisos al restaurante, cuando los activa).</li>
+        <li><strong>Telegram</strong> (avisos al restaurante, cuando los activa) y <strong>Meta (WhatsApp)</strong> (los pedidos que el cliente envía al restaurante desde su propio WhatsApp).</li>
       </ul>
       <p>
         Algunos de estos proveedores guardan datos fuera de Colombia, principalmente en Estados Unidos. Estas transferencias se

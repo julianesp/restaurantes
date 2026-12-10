@@ -251,8 +251,8 @@ export function restaurantHealth(r: PlatformRestaurant, now = new Date()): Healt
   if (r.tables === 0) {
     issues.push({ level: "sugerencia", title: "Sin mesas con QR", advice: "Crear las mesas para que pidan desde la mesa." });
   }
-  if (!filled(s.whatsapp_alerts) && !filled(s.telegram_chat_id)) {
-    issues.push({ level: "sugerencia", title: "Sin avisos de pedidos", advice: "Activar avisos por WhatsApp o Telegram para no perder pedidos." });
+  if (!filled(s.telegram_chat_id)) {
+    issues.push({ level: "sugerencia", title: "Sin avisos de pedidos", advice: "Conectar Telegram para no perder pedidos." });
   }
 
   const score = Math.max(0, 100 - issues.reduce((sum, i) => sum + PENALTY[i.level], 0));

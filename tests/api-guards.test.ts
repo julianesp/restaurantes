@@ -14,7 +14,6 @@ const API_DIR = join(ROOT, "app/api");
 /** Escrituras públicas intencionales: "ruta METODO" → qué la protege. */
 const PUBLIC_WRITES: Record<string, string> = {
   "app/api/epayco/webhook POST": "solo confía en validateTransaction() contra la API de ePayco",
-  "app/api/whatsapp/webhook POST": "firma HMAC verifySignature()",
   "app/api/notify-order POST": "aviso de pedido pagado; solo con pago confirmado por ePayco (lib/customer-payment.ts) y 10 por IP cada 15 min",
   "app/api/notify-reservation POST": "reserva pagada; solo con pago confirmado por ePayco (lib/customer-payment.ts) y límite de envíos",
   "app/api/orders/table POST": "pedido desde la mesa por QR",

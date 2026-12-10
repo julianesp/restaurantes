@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { notifyNewOrder, targetFor } from '../../../lib/notificationService';
 import { publicCtx } from '@/lib/tenant';
-import { whatsappNewOrder } from '@/lib/whatsapp';
 import { limitRequest } from '@/lib/rate-limit';
 import { verifiedCustomerPayment } from '@/lib/customer-payment';
 
@@ -39,15 +38,6 @@ export async function POST(request: Request) {
       notes,
       transactionId,
     }, targetFor(ctx.tenant));
-
-    // Aviso por WhatsApp al restaurante (si lo activó). Se envía una vez por referencia aunque
-    // también llegue por el webhook de ePayco.
-    await whatsappNewOrder(ctx.tenant, {
-      reference,
-      customerName: customerName || 'Cliente',
-      total,
-      serviceType,
-    }).catch((error) => console.error('[WHATSAPP] aviso de pedido:', error));
 
     return NextResponse.json({ success: true });
   } catch (error) {

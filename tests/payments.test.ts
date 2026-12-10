@@ -24,7 +24,6 @@ jest.mock("@/lib/notificationService", () => ({
   notifyPaymentError: jest.fn(async () => {}),
   targetFor: () => ({}),
 }));
-jest.mock("@/lib/whatsapp", () => ({ whatsappNewOrder: jest.fn(async () => {}) }));
 
 const PUBLIC = "pub_restaurante_1234567890abcdef";
 const PRIVATE = "priv_restaurante_1234567890abcdef";

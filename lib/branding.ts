@@ -33,8 +33,6 @@ export const EDITABLE_SETTINGS = [
   "tagline", "about", "city", "address", "hours", "hours_schedule", "phone", "whatsapp",
   "logo_url", "primary_color", "instagram_url", "facebook_url", "tiktok_url",
   "telegram_chat_id",
-  // Número que recibe los avisos de Brasaya por WhatsApp (pedidos, pagos). Llenarlo = consentimiento.
-  "whatsapp_alerts",
   // Nequi directo: el cliente transfiere y manda el comprobante por WhatsApp
   "nequi_number", "nequi_holder",
 ] as const;

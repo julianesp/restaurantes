@@ -32,7 +32,6 @@ const isPublicRoute = createRouteMatcher([
   "/api/epayco/(.*)",
   "/api/notify-order", // Aviso de pedido pagado: solo con pago confirmado por ePayco (lib/customer-payment.ts)
   "/api/notify-reservation", // Aviso de reserva pagada: igual
-  "/api/whatsapp/webhook", // Webhook de Meta (WhatsApp Cloud); valida su propia firma
   "/api/menu/(.*)",
   "/api/orders/(.*)",
   "/api/weekly-dishes(.*)",

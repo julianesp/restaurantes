@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { adminCtx, invalidateTenantCache } from "@/lib/tenant";
 import { EDITABLE_SETTINGS, validHex } from "@/lib/branding";
 import { first, run, nowIso } from "@/lib/db";
-import { normalizePhone, whatsappAvailable } from "@/lib/whatsapp";
 import { parseSchedule, summarizeSchedule } from "@/lib/hours";
 import { normalizeNequi } from "@/lib/nequi";
 
@@ -31,8 +30,6 @@ export async function GET() {
     // Las llaves de ePayco las conecta el dueño del restaurante (o el equipo de Brasaya por él)
     can_configure_payments: ctx.role === "owner" || ctx.role === "platform",
     online_payments: ctx.tenant.settings?.online_payments === true,
-    // El número de WhatsApp que envía los avisos también lo aporta la plataforma
-    whatsapp_available: whatsappAvailable(),
   });
 }
 
@@ -65,9 +62,6 @@ export async function PATCH(request: Request) {
     }
     if (key === "whatsapp" && value && !/^\+?\d[\d\s-]{6,18}$/.test(value)) {
       return NextResponse.json({ error: "WhatsApp: solo dígitos con indicativo, p. ej. 573001234567" }, { status: 400 });
-    }
-    if (key === "whatsapp_alerts" && value && !normalizePhone(value)) {
-      return NextResponse.json({ error: "WhatsApp para alertas: celular con indicativo, p. ej. 573001234567" }, { status: 400 });
     }
     if (key === "telegram_chat_id" && value && !/^-?\d{5,20}$/.test(value)) {
       return NextResponse.json({ error: "El ID de chat de Telegram es un número (puede empezar con -)" }, { status: 400 });

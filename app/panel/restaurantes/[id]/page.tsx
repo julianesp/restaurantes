@@ -58,7 +58,7 @@ export default async function RestauranteFichaPage({ params }: { params: Promise
     { label: "Horario por días", done: filled(s.hours_schedule), detail: filled(s.hours) ? String(s.hours) : undefined },
     { label: "Pagos en línea (ePayco propio)", done: s.online_payments === true },
     { label: "Nequi para transferencias", done: !!normalizeNequi(filled(s.nequi_number) ? String(s.nequi_number) : "") },
-    { label: "Avisos de pedidos (Telegram o WhatsApp)", done: filled(s.telegram_chat_id) || filled(s.whatsapp_alerts) },
+    { label: "Avisos de pedidos (Telegram)", done: filled(s.telegram_chat_id) },
     { label: "Mesas con QR", done: r.tables > 0, detail: `${r.tables} mesas` },
     { label: "Menú del día", done: r.specials > 0, detail: `${r.specials} platos` },
   ];
