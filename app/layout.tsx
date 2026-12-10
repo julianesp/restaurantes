@@ -17,6 +17,7 @@ import { ThemeModeProvider } from "@/components/ThemeMode";
 import { getTenant, isPlatformHost } from "@/lib/tenant";
 import { brandingFor, themeCss } from "@/lib/branding";
 import { TenantProvider } from "@/context/TenantContext";
+import LogoIntro, { LOGO_INTRO_COOKIE } from "@/components/LogoIntro";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -76,6 +77,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const tenant = await getTenant();
+  const platformHost = await isPlatformHost();
   // En el dominio raíz (sin restaurante) se usa una marca neutra de la plataforma
   const branding = tenant
     ? brandingFor(tenant)
@@ -98,6 +100,12 @@ export default async function RootLayout({
           {/* Tema del restaurante. Va en el body (no en un <head> propio): vinext inyecta scripts en el
               <head> y declararlo aquí provoca un error de hidratación. */}
           {theme && <style dangerouslySetInnerHTML={{ __html: theme }} />}
+          {/* Entrada con el logo: solo en la primera página de la sesión (cookie) */}
+          {!cookieHeader.split(";").some((c) => c.trim().startsWith(`${LOGO_INTRO_COOKIE}=`)) && (
+            platformHost || !tenant
+              ? <LogoIntro logoUrl="/brand/brasaya-mark.svg" name="Brasaya" />
+              : <LogoIntro logoUrl={branding.logoUrl} name={branding.name} />
+          )}
           <ThemeProvider
             attribute="class"
             defaultTheme={mode === "auto" ? period.theme : mode}

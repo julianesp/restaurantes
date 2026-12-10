@@ -683,3 +683,94 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .field-highlight { animation: none; }
 }
+
+/* Entrada del sitio con el logo (components/LogoIntro.tsx). Solo CSS: el logo aparece con un brillo
+   de brasa, el nombre sube, una línea se enciende y la capa se desvanece a los ~1,5 s. */
+.logo-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.1rem;
+  background: rgb(var(--background));
+  pointer-events: none;
+  animation: logo-intro-out 420ms cubic-bezier(0.4, 0, 0.2, 1) 1100ms forwards;
+}
+.logo-intro__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 7rem;
+  height: 7rem;
+}
+.logo-intro__glow {
+  position: absolute;
+  inset: -1.5rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgb(var(--primary-500) / 0.55) 0%, rgb(var(--primary-600) / 0.18) 45%, transparent 70%);
+  opacity: 0;
+  animation: logo-intro-glow 1100ms cubic-bezier(0.16, 1, 0.3, 1) 80ms forwards;
+}
+.logo-intro__mark {
+  position: relative;
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 1.4rem;
+  object-fit: cover;
+  box-shadow: 0 18px 40px -12px rgb(var(--primary-700) / 0.55);
+  opacity: 0;
+  transform: scale(0.6) translateY(10px);
+  filter: blur(6px);
+  animation: logo-intro-mark 700ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+.logo-intro__mark--initials {
+  display: grid;
+  place-items: center;
+  background: rgb(var(--primary-600));
+  color: #fff;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 2rem;
+  font-weight: 700;
+}
+.logo-intro__name {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: rgb(var(--primary-800));
+  opacity: 0;
+  transform: translateY(8px);
+  animation: logo-intro-rise 500ms cubic-bezier(0.16, 1, 0.3, 1) 280ms forwards;
+}
+:where(.dark) .logo-intro__name { color: rgb(var(--primary-200)); }
+.logo-intro__line {
+  width: 7rem;
+  height: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, rgb(var(--primary-500)), rgb(var(--primary-300)), transparent);
+  transform: scaleX(0);
+  animation: logo-intro-line 800ms cubic-bezier(0.65, 0, 0.35, 1) 350ms forwards;
+}
+@keyframes logo-intro-mark {
+  to { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }
+}
+@keyframes logo-intro-glow {
+  0% { opacity: 0; transform: scale(0.5); }
+  45% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0.35; transform: scale(1.25); }
+}
+@keyframes logo-intro-rise {
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes logo-intro-line {
+  to { transform: scaleX(1); }
+}
+@keyframes logo-intro-out {
+  to { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-intro { display: none; }
+}
