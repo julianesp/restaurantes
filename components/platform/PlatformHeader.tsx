@@ -20,13 +20,13 @@ const SECTIONS = [
 export default function PlatformHeader() {
   // Menú hamburguesa del celular (debajo de md): secciones + Iniciar sesión
   const [open, setOpen] = useState(false);
-  const headerRef = useRef<HTMLElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     const onDown = (e: PointerEvent) => {
-      if (headerRef.current && !headerRef.current.contains(e.target as Node)) setOpen(false);
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
     const onResize = () => window.innerWidth >= 768 && setOpen(false);
     document.addEventListener("keydown", onKey);
@@ -43,7 +43,9 @@ export default function PlatformHeader() {
   const link = "rounded-full px-3.5 py-2 transition-colors duration-200 text-gray-900 hover:text-black hover:bg-white/25 nav-outline-white dark:text-gray-100 dark:hover:text-white dark:hover:bg-white/[0.12]";
 
   return (
-    <header ref={headerRef} className="fixed inset-x-0 top-0 z-40 rounded-b-3xl border-b-2 border-primary-500 bg-transparent shadow-[0_10px_24px_-12px_rgb(var(--primary-600)/0.55)] backdrop-blur-xl backdrop-saturate-150">
+    // `contents`: no altera el diseño; solo agrupa barra y menú para detectar toques fuera
+    <div ref={rootRef} className="contents">
+    <header className="fixed inset-x-0 top-0 z-40 rounded-b-3xl border-b-2 border-primary-500 bg-transparent shadow-[0_10px_24px_-12px_rgb(var(--primary-600)/0.55)] backdrop-blur-xl backdrop-saturate-150">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
         <Link href="/" aria-label="Brasaya, inicio" className="group min-w-0">
           <BrasayaLogo size={32} outline />
@@ -75,25 +77,27 @@ export default function PlatformHeader() {
           </button>
         </div>
       </div>
+    </header>
+      {/* Fuera del <header>: su backdrop-filter impediría que este panel desenfoque la página de atrás */}
       {open && (
         <nav
           id="platform-mobile-menu"
-          className="mx-3 mb-3 rounded-2xl border border-stone-200 bg-[#fafaf9] p-2 shadow-xl dark:border-stone-700 dark:bg-stone-900 md:hidden"
+          className="fixed inset-x-3 top-[4.5rem] z-40 rounded-2xl border border-white/60 bg-white/70 p-2 shadow-xl backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-stone-900/70 md:hidden"
         >
           {SECTIONS.map((s) => (
             <a
               key={s.href}
               href={s.href}
               onClick={() => setOpen(false)}
-              className="block rounded-xl px-4 py-3 text-base font-medium text-stone-800 hover:bg-primary-50 dark:text-stone-100 dark:hover:bg-white/10"
+              className="block rounded-xl px-4 py-3 text-base font-medium text-stone-900 hover:bg-white/60 dark:text-stone-100 dark:hover:bg-white/10"
             >
               {s.label}
             </a>
           ))}
-          <div className="my-1 border-t border-stone-200 dark:border-stone-700" />
+          <div className="my-1 border-t border-stone-900/10 dark:border-white/10" />
           <a
             href="/admin"
-            className="block rounded-xl px-4 py-3 text-base font-semibold text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-white/10"
+            className="block rounded-xl px-4 py-3 text-base font-semibold text-primary-700 hover:bg-white/60 dark:text-primary-300 dark:hover:bg-white/10"
           >
             Iniciar sesión
           </a>
@@ -106,6 +110,6 @@ export default function PlatformHeader() {
           </Link>
         </nav>
       )}
-    </header>
+    </div>
   );
 }
