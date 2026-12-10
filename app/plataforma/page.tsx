@@ -97,7 +97,7 @@ export default function PlataformaPage() {
         {/* Presentación: beneficios de Brasaya */}
         <section data-nav-dark className="relative h-[100dvh] min-h-[560px] w-full overflow-hidden">
           <FoodSlider foods={benefits} autoplayInterval={5000} />
-          <div className="absolute inset-x-0 bottom-20 z-30 flex justify-center px-4 md:bottom-16 md:justify-start md:px-6 lg:px-10">
+          <div className="absolute inset-x-0 bottom-5 z-30 flex justify-center px-4 md:bottom-16 md:justify-start md:px-6 lg:px-10">
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/registro"
