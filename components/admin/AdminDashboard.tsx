@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ShoppingBag, DollarSign, ClipboardList, Flame } from "lucide-react";
 import SoldMealsPanel from "@/components/admin/SoldMealsPanel";
+import ShareSite from "@/components/admin/ShareSite";
 
 interface Summary {
   total_orders: number;
@@ -55,6 +56,8 @@ export default function AdminDashboard({ children }: { children?: React.ReactNod
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12">
       <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">Administración</h1>
+
+      <ShareSite />
 
       {/* Guía de primeros pasos (componente de servidor, ver app/admin/page.tsx) */}
       {children}
