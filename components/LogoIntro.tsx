@@ -2,9 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-
-/** Cookie de sesión: la animación sale solo en la primera página que se abre. */
-export const LOGO_INTRO_COOKIE = "logo-intro";
+import { LOGO_INTRO_COOKIE } from "@/lib/logo-intro";
 
 /** Páginas de trabajo (panel, mesero, cocina, entrar…) y enlaces que abre el restaurante: sin animación. */
 const SKIP = /^\/(admin|panel|mesero|cocina|sign-in|sign-up|registro|pedido|hoy\/pedido|payment|invoice)(\/|$)/;

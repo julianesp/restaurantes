@@ -17,7 +17,8 @@ import { ThemeModeProvider } from "@/components/ThemeMode";
 import { getTenant, isPlatformHost } from "@/lib/tenant";
 import { brandingFor, themeCss } from "@/lib/branding";
 import { TenantProvider } from "@/context/TenantContext";
-import LogoIntro, { LOGO_INTRO_COOKIE } from "@/components/LogoIntro";
+import LogoIntro from "@/components/LogoIntro";
+import { LOGO_INTRO_COOKIE } from "@/lib/logo-intro";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
