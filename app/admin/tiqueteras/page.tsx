@@ -36,7 +36,12 @@ const emptyForm = {
   cliente_telefono: "",
   registrada_por: "",
   notas: "",
+  fecha_compra: "",
 };
+
+/** Hoy en Colombia como AAAA-MM-DD (valor y tope del calendario). */
+const todayInColombia = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 export default function TiqueterasAdminPage() {
   const [tiqueteras, setTiqueteras] = useState<Tiquetera[]>([]);
@@ -93,6 +98,9 @@ export default function TiqueterasAdminPage() {
         await load();
         setForm(emptyForm);
         setShowForm(false);
+      } else {
+        const body = await res.json().catch(() => ({}));
+        Swal.fire({ icon: "error", title: "No se pudo crear", text: body.error || "Intenta de nuevo." });
       }
     } finally {
       setSaving(false);
@@ -231,11 +239,12 @@ export default function TiqueterasAdminPage() {
                   placeholder="Ej: María García" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email del cliente *</label>
-                <input required type="email" value={form.cliente_email}
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email del cliente <span className="font-normal text-gray-500">(opcional)</span></label>
+                <input type="email" value={form.cliente_email}
                   onChange={(e) => setForm({ ...form, cliente_email: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
                   placeholder="correo@ejemplo.com" />
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Con correo, el cliente puede ver su saldo en «Mi tiquetera».</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Teléfono</label>
@@ -245,8 +254,8 @@ export default function TiqueterasAdminPage() {
                   placeholder="Ej: 3001234567" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Registrada por *</label>
-                <input required type="text" value={form.registrada_por}
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Registrada por <span className="font-normal text-gray-500">(opcional)</span></label>
+                <input type="text" value={form.registrada_por}
                   onChange={(e) => setForm({ ...form, registrada_por: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
                   placeholder="Tu nombre" />
@@ -254,10 +263,12 @@ export default function TiqueterasAdminPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Fecha de compra</label>
                 <input
-                  type="text"
-                  readOnly
-                  value={new Date().toLocaleDateString("es-CO", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-500 dark:text-gray-400 cursor-default"
+                  type="date"
+                  value={form.fecha_compra || todayInColombia()}
+                  max={todayInColombia()}
+                  onChange={(e) => setForm({ ...form, fecha_compra: e.target.value })}
+                  onClick={(e) => e.currentTarget.showPicker?.()}
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 cursor-pointer dark:[color-scheme:dark]"
                 />
               </div>
               <div className="md:col-span-2">
@@ -324,7 +335,7 @@ export default function TiqueterasAdminPage() {
                             {t.activa ? "Activa" : "Inactiva"}
                           </span>
                         </div>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">{t.cliente_email}</p>
+                        {t.cliente_email && <p className="text-sm text-gray-500 dark:text-gray-400">{t.cliente_email}</p>}
                         {t.cliente_telefono && (
                           <p className="text-sm text-gray-500 dark:text-gray-400">{t.cliente_telefono}</p>
                         )}
@@ -332,7 +343,7 @@ export default function TiqueterasAdminPage() {
                           Registrada por {t.registrada_por}
                         </p>
                         <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mt-0.5">
-                          📅 Compra: {new Date(t.created_at).toLocaleDateString("es-CO", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}
+                          📅 Compra: {new Date(t.created_at).toLocaleDateString("es-CO", { weekday: "long", day: "2-digit", month: "long", year: "numeric", timeZone: "America/Bogota" })}
                         </p>
                       </div>
 

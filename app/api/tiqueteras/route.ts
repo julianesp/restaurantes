@@ -31,6 +31,26 @@ export async function GET(request: Request) {
   return NextResponse.json(await all(sql, ...params));
 }
 
+/** Hoy en Colombia como AAAA-MM-DD. */
+const todayInColombia = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+/**
+ * Fecha de compra elegida en el calendario (AAAA-MM-DD, hora de Colombia).
+ * undefined = hoy (se usa la hora actual); null = inválida o futura. Un día anterior se guarda
+ * al mediodía de Colombia (17:00 UTC) para que no cambie de día al mostrarla.
+ */
+function purchaseDate(value: unknown): string | undefined | null {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const iso = `${value}T17:00:00.000Z`;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value) return null;
+  const today = todayInColombia();
+  if (value > today || value < "2000-01-01") return null;
+  return value === today ? undefined : iso;
+}
+
 // POST: crear nueva tiquetera (admin)
 export async function POST(request: Request) {
   const ctx = await adminCtx();
@@ -38,22 +58,31 @@ export async function POST(request: Request) {
   const { tenant, email: adminEmail } = ctx;
 
   const body = await request.json();
-  const { cliente_nombre, cliente_email, cliente_telefono, registrada_por, notas } = body;
+  const { cliente_nombre, cliente_email, cliente_telefono, registrada_por, notas, fecha_compra } = body;
 
-  if (!cliente_nombre || !cliente_email) {
-    return NextResponse.json({ error: "Nombre y email son requeridos" }, { status: 400 });
+  // Solo el nombre es obligatorio. Sin correo la tiquetera funciona igual, pero el cliente no
+  // puede consultarla en /mi-tiquetera (allí se busca por su correo verificado).
+  const nombre = typeof cliente_nombre === "string" ? cliente_nombre.trim() : "";
+  if (!nombre) {
+    return NextResponse.json({ error: "El nombre del cliente es requerido" }, { status: 400 });
+  }
+
+  const created = purchaseDate(fecha_compra);
+  if (created === null) {
+    return NextResponse.json({ error: "Fecha de compra no válida (no puede ser futura)" }, { status: 400 });
   }
 
   const data = await insert("tiqueteras", {
     restaurant_id: tenant.id,
-    cliente_nombre,
-    cliente_email: String(cliente_email).toLowerCase().trim(),
+    cliente_nombre: nombre,
+    cliente_email: typeof cliente_email === "string" ? cliente_email.toLowerCase().trim() : "",
     cliente_telefono: cliente_telefono || null,
     comidas_total: 30,
     comidas_usadas: 0,
     activa: true,
     registrada_por: registrada_por || adminEmail,
     notas: notas || null,
+    ...(created ? { created_at: created } : {}),
   });
   return NextResponse.json(data, { status: 201 });
 }
