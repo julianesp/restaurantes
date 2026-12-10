@@ -11,9 +11,11 @@ interface ImageUploaderProps {
   camera?: boolean;
   /** "contain": la vista previa muestra la imagen completa, sin recortar (p. ej. un QR). */
   fit?: "cover" | "contain";
+  /** Modo compacto: solo un botón con este texto (sin pestañas ni textos de ayuda) y la vista previa. */
+  buttonLabel?: string;
 }
 
-export default function ImageUploader({ value, onChange, camera = true, fit = "cover" }: ImageUploaderProps) {
+export default function ImageUploader({ value, onChange, camera = true, fit = "cover", buttonLabel }: ImageUploaderProps) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"upload" | "url">("upload");
@@ -39,6 +41,54 @@ export default function ImageUploader({ value, onChange, camera = true, fit = "c
     const file = e.dataTransfer.files[0];
     if (file) handleFile(file);
   };
+
+  const fileInput = (
+    <input
+      ref={inputRef}
+      type="file"
+      accept="image/*"
+      capture={camera ? "environment" : undefined}
+      className="hidden"
+      onChange={(e) => { if (e.target.files?.[0]) handleFile(e.target.files[0]); }}
+    />
+  );
+
+  const preview = value && (
+    <div className="relative">
+      <img
+        src={value}
+        alt="preview"
+        className={`w-full rounded-xl border ${fit === "contain" ? "h-56 object-contain bg-white" : "h-36 object-cover"} border-gray-200 dark:border-gray-600`}
+      />
+      <button
+        type="button"
+        onClick={() => onChange("")}
+        aria-label="Quitar imagen"
+        className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white rounded-full p-1 shadow"
+      >
+        <X className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+
+  if (buttonLabel) {
+    return (
+      <div className="space-y-2">
+        {fileInput}
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+          className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-800 hover:border-primary-400 disabled:opacity-60 dark:border-gray-600 dark:text-gray-200"
+        >
+          {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+          {uploading ? "Subiendo…" : buttonLabel}
+        </button>
+        {error && <p className="text-xs text-red-500">{error}</p>}
+        {preview}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2">
@@ -77,14 +127,7 @@ export default function ImageUploader({ value, onChange, camera = true, fit = "c
           onDragOver={(e) => e.preventDefault()}
           className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-6 text-center cursor-pointer hover:border-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/10 transition-all"
         >
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            capture={camera ? "environment" : undefined}
-            className="hidden"
-            onChange={(e) => { if (e.target.files?.[0]) handleFile(e.target.files[0]); }}
-          />
+          {fileInput}
           {uploading ? (
             <div className="flex flex-col items-center gap-2">
               <Loader2 className="w-8 h-8 text-primary-500 animate-spin" />
@@ -114,23 +157,7 @@ export default function ImageUploader({ value, onChange, camera = true, fit = "c
 
       {error && <p className="text-xs text-red-500">{error}</p>}
 
-      {/* Preview */}
-      {value && (
-        <div className="relative">
-          <img
-            src={value}
-            alt="preview"
-            className={`w-full rounded-xl border ${fit === "contain" ? "h-56 object-contain bg-white" : "h-36 object-cover"} border-gray-200 dark:border-gray-600`}
-          />
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            className="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white rounded-full p-1 shadow"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      {preview}
     </div>
   );
 }

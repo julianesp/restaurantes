@@ -151,36 +151,20 @@ export default function ConfiguracionPage() {
 
         <section className="space-y-3">
           <h2 className="font-semibold text-gray-900 dark:text-white">Pagos por Nequi</h2>
-          <p className="text-sm text-gray-600 dark:text-gray-300">
-            Escribe tu número de Nequi o sube tu código QR y tus clientes podrán elegir <strong>Transferencia a Nequi</strong>{" "}
-            al pedir: ven tu número, tu QR y el valor, te transfieren y el pedido te llega por WhatsApp para que revises el
-            comprobante antes de prepararlo. No tiene comisión. Déjalo vacío si no quieres ofrecerlo.
-          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="nequi_number" className="block text-sm font-medium mb-1 text-gray-800 dark:text-gray-200">Número de Nequi</label>
+              <label htmlFor="nequi_number" className="block text-sm font-medium mb-1 text-gray-800 dark:text-gray-200">Número</label>
               <input id="nequi_number" value={settings.nequi_number || ""} placeholder="3001234567" inputMode="tel"
                 onChange={(e) => set("nequi_number", e.target.value)} className={input} />
             </div>
             <div>
-              <label htmlFor="nequi_holder" className="block text-sm font-medium mb-1 text-gray-800 dark:text-gray-200">A nombre de</label>
+              <label htmlFor="nequi_holder" className="block text-sm font-medium mb-1 text-gray-800 dark:text-gray-200">Nombre</label>
               <input id="nequi_holder" value={settings.nequi_holder || ""} placeholder="Nombre del titular" maxLength={60}
                 onChange={(e) => set("nequi_holder", e.target.value)} className={input} />
             </div>
           </div>
-          <div>
-            <p className="block text-sm font-medium mb-1 text-gray-800 dark:text-gray-200">Código QR de Nequi</p>
-            <p className="mb-2 text-xs text-gray-500">
-              En tu app Nequi abre tu código QR para recibir pagos, toma una captura de pantalla y súbela aquí. Tus clientes
-              podrán verlo y descargarlo para pagar más rápido.
-            </p>
-            <ImageUploader value={settings.nequi_qr_url || ""} onChange={(url: string) => set("nequi_qr_url", url)} camera={false} fit="contain" />
-          </div>
-          {!settings.whatsapp && (
-            <p className="text-sm text-yellow-700 dark:text-yellow-400">
-              Llena también tu WhatsApp (arriba): ahí te llegan los pedidos pagados por Nequi.
-            </p>
-          )}
+          <ImageUploader value={settings.nequi_qr_url || ""} onChange={(url: string) => set("nequi_qr_url", url)}
+            camera={false} fit="contain" buttonLabel="Cargar QR de Nequi" />
         </section>
 
         {message && (
