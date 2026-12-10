@@ -23,8 +23,14 @@ import {
   CreditCard,
   QrCode,
   LifeBuoy,
+  ArrowUpDown,
+  ChevronUp,
+  ChevronDown,
+  GripVertical,
+  RotateCcw,
+  Check,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { UserButton } from "@clerk/nextjs";
 import AdminThemeToggle from "@/components/admin/AdminThemeToggle";
 import SignOutButton from "@/components/SignOutButton";
@@ -142,6 +148,37 @@ const navItems = [
   },
 ];
 
+type NavItem = (typeof navItems)[number];
+
+/** Orden elegido por el usuario (hrefs), guardado en este navegador. */
+const ORDER_KEY = "admin-nav-order";
+
+/** Aplica el orden guardado; las opciones nuevas (no guardadas) quedan al final en su orden original. */
+function applyOrder(order: string[]): NavItem[] {
+  const byHref = new Map(navItems.map((item) => [item.href, item]));
+  const sorted = order.map((href) => byHref.get(href)).filter((item): item is NavItem => !!item);
+  return [...sorted, ...navItems.filter((item) => !order.includes(item.href))];
+}
+
+function readOrder(): string[] | null {
+  try {
+    const raw = localStorage.getItem(ORDER_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) && parsed.every((x) => typeof x === "string") ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveOrder(items: NavItem[] | null) {
+  try {
+    if (items) localStorage.setItem(ORDER_KEY, JSON.stringify(items.map((item) => item.href)));
+    else localStorage.removeItem(ORDER_KEY);
+  } catch {
+    // Sin almacenamiento (modo privado): el orden dura hasta recargar
+  }
+}
+
 const isActiveLink = (pathname: string, href: string) =>
   pathname === href || (href !== "/admin" && href !== "/" && pathname.startsWith(`${href}/`));
 
@@ -154,9 +191,117 @@ const isActiveLink = (pathname: string, href: string) =>
 export default function AdminNavbar({ user, sidebarHidden, onToggleSidebar }: AdminNavbarProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Orden de las opciones: el original en el servidor y en el primer render (sin desajuste de
+  // hidratación); el guardado se aplica después de montar.
+  const [items, setItems] = useState<NavItem[]>(navItems);
+  const [sorting, setSorting] = useState(false);
+  const [dragging, setDragging] = useState<string | null>(null);
 
-  const linkProps = (item: (typeof navItems)[number]) =>
+  useEffect(() => {
+    const order = readOrder();
+    if (order) setItems(applyOrder(order));
+  }, []);
+
+  const update = (next: NavItem[]) => {
+    setItems(next);
+    saveOrder(next);
+  };
+
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= items.length || from === to) return;
+    const next = [...items];
+    const [item] = next.splice(from, 1);
+    next.splice(to, 0, item);
+    update(next);
+  };
+
+  const reset = () => {
+    setItems(navItems);
+    saveOrder(null);
+  };
+
+  const linkProps = (item: NavItem) =>
     item.external ? { target: "_blank", rel: "noopener noreferrer" } : {};
+
+  /** Fila en modo ordenar: se arrastra (escritorio) o se mueve con las flechas (celular y teclado). */
+  const sortRow = (item: NavItem, index: number, mobile = false) => {
+    const Icon = item.icon;
+    return (
+      <li
+        key={item.href}
+        draggable={!mobile}
+        onDragStart={(e) => {
+          setDragging(item.href);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          const from = items.findIndex((x) => x.href === dragging);
+          if (from !== -1 && from !== index) move(from, index);
+        }}
+        onDragEnd={() => setDragging(null)}
+        className={`flex items-center gap-2 rounded-lg border border-dashed px-2 ${mobile ? "py-2" : "py-1.5"} text-sm font-medium ${
+          dragging === item.href
+            ? "border-primary-500 bg-primary-50 dark:bg-primary-950/40 opacity-70"
+            : "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
+        } text-gray-700 dark:text-gray-300 ${mobile ? "" : "cursor-grab active:cursor-grabbing"}`}
+      >
+        {!mobile && <GripVertical className="w-4 h-4 shrink-0 text-gray-400" aria-hidden />}
+        <Icon className="w-5 h-5 shrink-0" />
+        <span className="flex-1 truncate">{item.name}</span>
+        <button
+          type="button"
+          onClick={() => move(index, index - 1)}
+          disabled={index === 0}
+          aria-label={`Subir ${item.name}`}
+          className="p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30 disabled:hover:bg-transparent"
+        >
+          <ChevronUp className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => move(index, index + 1)}
+          disabled={index === items.length - 1}
+          aria-label={`Bajar ${item.name}`}
+          className="p-1.5 rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30 disabled:hover:bg-transparent"
+        >
+          <ChevronDown className="w-4 h-4" />
+        </button>
+      </li>
+    );
+  };
+
+  /** Botón para entrar o salir del modo ordenar, y "Restablecer" mientras se ordena. */
+  const sortControls = (
+    <div className="flex items-center justify-between gap-2 px-1 pb-2">
+      {sorting ? (
+        <>
+          <button
+            type="button"
+            onClick={reset}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Restablecer
+          </button>
+          <button
+            type="button"
+            onClick={() => setSorting(false)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700"
+          >
+            <Check className="w-3.5 h-3.5" /> Listo
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setSorting(true)}
+          className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+        >
+          <ArrowUpDown className="w-3.5 h-3.5" /> Ordenar
+        </button>
+      )}
+    </div>
+  );
 
   const userBlock = (
     <div className="px-4 py-1">
@@ -201,8 +346,14 @@ export default function AdminNavbar({ user, sidebarHidden, onToggleSidebar }: Ad
         </div>
 
         <nav aria-label="Administración" className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-3 px-3">
+          {sortControls}
+          {sorting && (
+            <p className="px-1 pb-2 text-xs text-gray-500 dark:text-gray-400">
+              Arrastra las opciones o usa las flechas. El orden se guarda en este navegador.
+            </p>
+          )}
           <ul className="flex flex-col gap-1">
-            {navItems.map((item) => {
+            {sorting ? items.map((item, i) => sortRow(item, i)) : items.map((item) => {
               const Icon = item.icon;
               const active = isActiveLink(pathname, item.href);
               return (
@@ -263,8 +414,11 @@ export default function AdminNavbar({ user, sidebarHidden, onToggleSidebar }: Ad
           // Altura limitada al alto visible (menos la barra, h-11); dvh evita que la barra del navegador
           // móvil lo tape. Solo la lista hace scroll (min-h-0 es necesario en un flex column).
           <div className="flex flex-col max-h-[calc(100dvh-2.75rem)] border-t border-gray-200 dark:border-gray-700">
-            <nav aria-label="Administración" className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-2 py-4">
-              {navItems.map((item) => {
+            <nav aria-label="Administración" className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-2 py-4 px-2">
+              {sortControls}
+              {sorting ? (
+                <ul className="flex flex-col gap-1.5">{items.map((item, i) => sortRow(item, i, true))}</ul>
+              ) : items.map((item) => {
                 const Icon = item.icon;
                 const active = isActiveLink(pathname, item.href);
                 return (
