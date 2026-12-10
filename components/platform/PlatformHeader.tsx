@@ -79,10 +79,14 @@ export default function PlatformHeader() {
       </div>
     </header>
       {/* Fuera del <header>: su backdrop-filter impediría que este panel desenfoque la página de atrás */}
-      {open && (
+      {/* Siempre montado para poder animar: baja con fade-in al abrir y sube con fade-out al cerrar */}
         <nav
           id="platform-mobile-menu"
-          className="fixed inset-x-3 top-[4.5rem] z-40 rounded-2xl border border-white/60 bg-white/40 p-2 shadow-xl backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-stone-900/40 md:hidden"
+          inert={!open}
+          aria-hidden={!open}
+          className={`fixed inset-x-3 top-[4.5rem] z-40 rounded-2xl border border-white/60 bg-white/40 p-2 shadow-xl backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-stone-900/40 transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none md:hidden ${
+            open ? "visible translate-y-0 opacity-100" : "invisible pointer-events-none -translate-y-3 opacity-0"
+          }`}
         >
           {SECTIONS.map((s) => (
             <a
@@ -109,7 +113,7 @@ export default function PlatformHeader() {
             Probar gratis
           </Link>
         </nav>
-      )}
+
     </div>
   );
 }
