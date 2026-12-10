@@ -1,5 +1,6 @@
 import { SignUp } from "@clerk/nextjs";
 import { getTenant } from "@/lib/tenant";
+import { clerkAppearance } from "@/components/clerk-appearance";
 
 export default async function SignUpPage() {
   // Nombre del restaurante actual (en el dominio raíz no hay restaurante: se muestra la plataforma)
@@ -17,20 +18,7 @@ export default async function SignUpPage() {
           </p>
         </div>
         <SignUp
-          appearance={{
-            elements: {
-              rootBox: "mx-auto",
-              card: "shadow-2xl",
-              formButtonPrimary:
-                "bg-primary-600 hover:bg-primary-700 text-sm normal-case",
-              socialButtonsBlockButton:
-                "bg-white border-gray-300 text-gray-900 hover:bg-gray-50",
-              socialButtonsBlockButtonText: "font-medium",
-              formFieldInput:
-                "bg-white border-gray-300",
-              footerActionLink: "text-primary-500 hover:text-primary-600",
-            },
-          }}
+          appearance={clerkAppearance}
           routing="path"
           path="/sign-up"
           signInUrl="/sign-in"

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "@clerk/nextjs/server";
 import { getTenant, isPlatformAdmin, isPlatformHost } from "@/lib/tenant";
 import SignOutButton from "@/components/SignOutButton";
+import { clerkAppearance } from "@/components/clerk-appearance";
 
 /** Solo rutas del mismo sitio: de una URL absoluta (la pone proxy.ts) se conserva la ruta. */
 function safeRedirect(raw: string | string[] | undefined): string {
@@ -83,20 +84,7 @@ export default async function SignInPage({
           </p>
         </div>
         <SignIn
-          appearance={{
-            elements: {
-              rootBox: "mx-auto",
-              card: "shadow-2xl",
-              formButtonPrimary:
-                "bg-primary-600 hover:bg-primary-700 text-sm normal-case",
-              socialButtonsBlockButton:
-                "bg-white border-gray-300 text-gray-900 hover:bg-gray-50",
-              socialButtonsBlockButtonText: "font-medium",
-              formFieldInput:
-                "bg-white border-gray-300",
-              footerActionLink: "text-primary-500 hover:text-primary-600",
-            },
-          }}
+          appearance={clerkAppearance}
           routing="path"
           path="/sign-in"
           signUpUrl="/sign-up"
