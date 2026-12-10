@@ -15,17 +15,16 @@ export default function HighlightTarget({ ready }: { ready: boolean }) {
   useEffect(() => {
     if (!ready) return;
     let cleanup: (() => void) | undefined;
+    let frame = 0;
 
-    const run = () => {
+    const highlight = (el: HTMLElement) => {
       cleanup?.();
-      const id = decodeURIComponent(window.location.hash.slice(1));
-      if (!id) return;
-      const el = document.getElementById(id);
-      if (!el) return;
-
       const isField = el.matches("input, textarea, select");
       const box = (isField ? el.closest<HTMLElement>("[data-field]") ?? el.parentElement : el) ?? el;
 
+      // Reinicia la animación aunque la clase ya estuviera puesta
+      box.classList.remove("field-highlight");
+      void box.offsetWidth;
       box.classList.add("field-highlight");
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       box.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
@@ -42,9 +41,24 @@ export default function HighlightTarget({ ready }: { ready: boolean }) {
       cleanup = off;
     };
 
+    // Al llegar con una navegación del cliente, el router puede actualizar la URL (y su #ancla)
+    // un poco después de pintar la página: se reintenta durante ~3 s hasta encontrar el elemento.
+    const run = () => {
+      cancelAnimationFrame(frame);
+      const started = performance.now();
+      const tick = () => {
+        const id = decodeURIComponent(window.location.hash.slice(1));
+        const el = id ? document.getElementById(id) : null;
+        if (el) return highlight(el);
+        if (performance.now() - started < 3000) frame = requestAnimationFrame(tick);
+      };
+      tick();
+    };
+
     run();
     window.addEventListener("hashchange", run);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", run);
       cleanup?.();
     };
