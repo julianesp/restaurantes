@@ -6,7 +6,7 @@ import { parseSchedule, summarizeSchedule } from "@/lib/hours";
 import { normalizeNequi } from "@/lib/nequi";
 
 const MAX_LEN: Record<string, number> = { about: 2000, tagline: 160, hours: 200, hours_schedule: 1000, address: 200, nequi_holder: 60 };
-const URL_KEYS = ["logo_url", "instagram_url", "facebook_url", "tiktok_url"];
+const URL_KEYS = ["logo_url", "instagram_url", "facebook_url", "tiktok_url", "nequi_qr_url"];
 
 // GET /api/tenant/settings — configuración editable del restaurante (admin)
 export async function GET() {

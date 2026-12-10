@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { CreditCard, Smartphone, Banknote, Copy, Check } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CreditCard, Smartphone, Banknote, Copy, Check, Download, ExternalLink, Loader2 } from "lucide-react";
 import { useBranding } from "@/context/TenantContext";
-import { formatNequi } from "@/lib/nequi";
+import { formatNequi, nequiAppUrl } from "@/lib/nequi";
 import type { PaymentOption, PaymentOptionId } from "@/lib/payment-options";
 
 // Selector de forma de pago de los pedidos (checkout y modal de pedido). Las opciones salen de
@@ -24,8 +24,36 @@ export default function PaymentChoice({
   onChange: (id: PaymentOptionId) => void;
   total: number;
 }) {
-  const { nequi, nequiHolder } = useBranding();
+  const { nequi, nequiHolder, nequiQr, slug } = useBranding();
   const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  // El enlace depende del celular (Android/iPhone): se calcula en el navegador para no romper la hidratación
+  const [appUrl, setAppUrl] = useState("https://www.nequi.com.co");
+  useEffect(() => setAppUrl(nequiAppUrl(navigator.userAgent)), []);
+
+  // Descarga el QR como archivo (queda en la galería/descargas del cliente para pagarlo desde Nequi)
+  const downloadQr = async () => {
+    setDownloading(true);
+    try {
+      const res = await fetch(nequiQr);
+      if (!res.ok) throw new Error();
+      const blob = await res.blob();
+      const ext = blob.type.split("/")[1]?.replace("jpeg", "jpg") || "png";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `nequi-${slug || "restaurante"}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      // Imagen de otro dominio o sin conexión: se abre para guardarla a mano (mantener presionado)
+      window.open(nequiQr, "_blank", "noopener");
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const copy = async () => {
     try {
@@ -79,11 +107,12 @@ export default function PaymentChoice({
       })}
       </div>
 
-      {value === "nequi" && nequi && (
+      {value === "nequi" && (nequi || nequiQr) && (
         <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 p-4 text-sm text-gray-700 dark:text-gray-300">
           <p className="mb-2">
             Transfiere <strong className="text-gray-900 dark:text-white">{cop(total)}</strong> a este Nequi:
           </p>
+          {nequi && (
           <div className="flex items-center gap-3">
             <span className="font-mono text-lg font-bold text-gray-900 dark:text-white">{formatNequi(nequi)}</span>
             <button
@@ -95,7 +124,46 @@ export default function PaymentChoice({
               {copied ? "Copiado" : "Copiar"}
             </button>
           </div>
+          )}
           {nequiHolder && <p className="mt-1">A nombre de {nequiHolder}</p>}
+
+          {nequiQr && (
+            <div className="mt-4 flex flex-col items-center gap-2">
+              {/* Fondo blanco fijo (bg-[#fafaf9] no lo toca el modo oscuro): el QR se escanea mejor */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={nequiQr}
+                alt={`Código QR de Nequi${nequiHolder ? ` de ${nequiHolder}` : ""}`}
+                className="w-full max-w-[240px] rounded-xl border border-gray-200 bg-[#fafaf9] object-contain p-2 dark:border-gray-700"
+              />
+              <p className="text-center text-xs text-gray-500 dark:text-gray-400">
+                Escanéalo desde Nequi o descárgalo para tenerlo en tu galería.
+              </p>
+            </div>
+          )}
+
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            <a
+              href={appUrl}
+              target={appUrl.startsWith("intent:") ? undefined : "_blank"}
+              rel="noopener noreferrer"
+              className="btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-[#200020] px-4 py-3 font-semibold text-white hover:bg-[#3a0a3a]"
+            >
+              <ExternalLink className="h-4 w-4" />
+              Abrir la app Nequi
+            </a>
+            {nequiQr && (
+              <button
+                type="button"
+                onClick={downloadQr}
+                disabled={downloading}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-gray-300 px-4 py-2.5 font-semibold text-gray-900 hover:border-primary-400 disabled:opacity-60 dark:border-gray-600 dark:text-white"
+              >
+                {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                Descargar QR
+              </button>
+            )}
+          </div>
           <p className="mt-2 text-gray-600 dark:text-gray-400">
             Al confirmar se abre WhatsApp con tu pedido: envía ahí el comprobante. El restaurante prepara el pedido cuando
             confirma el pago.

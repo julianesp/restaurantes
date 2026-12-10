@@ -7,9 +7,13 @@ import { uploadImage } from "@/lib/image-upload";
 interface ImageUploaderProps {
   value: string;
   onChange: (url: string) => void;
+  /** false: no abre la cámara directo (deja elegir una captura de la galería, p. ej. un QR). */
+  camera?: boolean;
+  /** "contain": la vista previa muestra la imagen completa, sin recortar (p. ej. un QR). */
+  fit?: "cover" | "contain";
 }
 
-export default function ImageUploader({ value, onChange }: ImageUploaderProps) {
+export default function ImageUploader({ value, onChange, camera = true, fit = "cover" }: ImageUploaderProps) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"upload" | "url">("upload");
@@ -77,7 +81,7 @@ export default function ImageUploader({ value, onChange }: ImageUploaderProps) {
             ref={inputRef}
             type="file"
             accept="image/*"
-            capture="environment"
+            capture={camera ? "environment" : undefined}
             className="hidden"
             onChange={(e) => { if (e.target.files?.[0]) handleFile(e.target.files[0]); }}
           />
@@ -90,7 +94,7 @@ export default function ImageUploader({ value, onChange }: ImageUploaderProps) {
             <div className="flex flex-col items-center gap-2">
               <Camera className="w-8 h-8 text-gray-400" />
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Toca para tomar foto o elegir del dispositivo
+                {camera ? "Toca para tomar foto o elegir del dispositivo" : "Toca para elegir la imagen de tu galería"}
               </p>
               <p className="text-xs text-gray-400">JPG, PNG o WebP · las fotos grandes se reducen solas</p>
             </div>
@@ -116,7 +120,7 @@ export default function ImageUploader({ value, onChange }: ImageUploaderProps) {
           <img
             src={value}
             alt="preview"
-            className="w-full h-36 object-cover rounded-xl border border-gray-200 dark:border-gray-600"
+            className={`w-full rounded-xl border ${fit === "contain" ? "h-56 object-contain bg-white" : "h-36 object-cover"} border-gray-200 dark:border-gray-600`}
           />
           <button
             type="button"

@@ -1,5 +1,5 @@
 // lib/nequi.ts y lib/payment-options.ts: Nequi directo y formas de pago de los pedidos.
-import { formatNequi, normalizeNequi } from "@/lib/nequi";
+import { formatNequi, nequiAppUrl, normalizeNequi } from "@/lib/nequi";
 import { paymentNote, paymentOptions } from "@/lib/payment-options";
 
 describe("normalizeNequi", () => {
@@ -47,5 +47,29 @@ describe("paymentOptions", () => {
     expect(paymentNote("nequi", "3001234567")).toContain("300 123 4567");
     expect(paymentNote("cash", "")).toBe("Pago al recibir.");
     expect(paymentNote("online", "3001234567")).toBeUndefined();
+  });
+});
+
+describe("nequiAppUrl", () => {
+  it("Android: intent a la app con la Play Store de respaldo", () => {
+    const url = nequiAppUrl("Mozilla/5.0 (Linux; Android 14; SM-A146M) Chrome/131.0");
+    expect(url).toMatch(/^intent:\/\//);
+    expect(url).toContain("package=com.nequi.MobileApp");
+    expect(url).toContain(encodeURIComponent("https://play.google.com/store/apps/details?id=com.nequi.MobileApp"));
+  });
+  it("iPhone: App Store", () => {
+    expect(nequiAppUrl("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)")).toContain("apps.apple.com");
+  });
+  it("computador: web de Nequi", () => {
+    expect(nequiAppUrl("Mozilla/5.0 (X11; Linux x86_64)")).toBe("https://www.nequi.com.co");
+  });
+});
+
+describe("Nequi solo con QR", () => {
+  it("ofrece Nequi aunque no haya número", () => {
+    expect(paymentOptions({ onlinePayments: false, nequi: "", nequiQr: "/media/x/qr.webp" }).map((o) => o.id)).toContain("nequi");
+  });
+  it("la nota del pedido menciona el QR", () => {
+    expect(paymentNote("nequi", "")).toContain("QR");
   });
 });

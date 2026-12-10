@@ -26,6 +26,8 @@ export interface Branding {
   nequi: string;
   /** Titular de ese Nequi, para que el cliente confirme a quién le paga. */
   nequiHolder: string;
+  /** Imagen del código QR de Nequi del restaurante (/media/… o https), o "" si no la subió. */
+  nequiQr: string;
 }
 
 /** Claves de `restaurants.settings` que el restaurante puede editar. */
@@ -34,7 +36,7 @@ export const EDITABLE_SETTINGS = [
   "logo_url", "primary_color", "instagram_url", "facebook_url", "tiktok_url",
   "telegram_chat_id",
   // Nequi directo: el cliente transfiere y manda el comprobante por WhatsApp
-  "nequi_number", "nequi_holder",
+  "nequi_number", "nequi_holder", "nequi_qr_url",
 ] as const;
 
 // El restaurante original conserva los valores que antes estaban fijos en el código.
@@ -74,6 +76,7 @@ export function brandingFor(tenant: Tenant): Branding {
     onlinePayments: s.online_payments === true,
     nequi: normalizeNequi(pick("nequi_number")) ?? "",
     nequiHolder: pick("nequi_holder"),
+    nequiQr: /^(https:\/\/|\/media\/)/i.test(pick("nequi_qr_url")) ? pick("nequi_qr_url") : "",
   };
 }
 
