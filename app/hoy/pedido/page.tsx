@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Navbar from "@/components/Navbar/page";
+import Footer from "@/containers/Footer/page";
 import { notFound } from "next/navigation";
 import { UtensilsCrossed } from "lucide-react";
 import { getTenant } from "@/lib/tenant";
@@ -22,7 +24,9 @@ export default async function PedidoAlmuerzoPage({ searchParams }: { searchParam
   const priced = meal ? priceSelection(meal, decodeSelection(s)) : null;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-gray-50 to-primary-50 px-4 py-10 dark:from-gray-900 dark:to-primary-950">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-primary-50 dark:from-gray-900 dark:to-primary-950">
+      <Navbar />
+      <main className="px-4 pb-24 pt-28">
       <div className="mx-auto max-w-2xl">
         <p className="mb-1 text-sm font-semibold uppercase tracking-wide text-primary-700 dark:text-primary-400">{b.name}</p>
         <h1 className="mb-6 text-3xl font-bold text-gray-950 dark:text-white">Pedido de almuerzo</h1>
@@ -80,6 +84,8 @@ export default async function PedidoAlmuerzoPage({ searchParams }: { searchParam
           <Link href="/hoy" className="font-semibold text-primary-700 hover:underline dark:text-primary-400">Ver el menú de hoy</Link>
         </p>
       </div>
-    </main>
+      </main>
+      <Footer />
+    </div>
   );
 }

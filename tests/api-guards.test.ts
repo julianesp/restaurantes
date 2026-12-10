@@ -17,6 +17,7 @@ const PUBLIC_WRITES: Record<string, string> = {
   "app/api/notify-order POST": "aviso de pedido pagado; solo con pago confirmado por ePayco (lib/customer-payment.ts) y 10 por IP cada 15 min",
   "app/api/notify-reservation POST": "reserva pagada; solo con pago confirmado por ePayco (lib/customer-payment.ts) y límite de envíos",
   "app/api/orders/table POST": "pedido desde la mesa por QR",
+  "app/api/orders/delivery POST": "pedido a domicilio/para recoger del cliente; platos y precios del servidor (lib/order-catalog.ts); 10 por IP cada 15 min",
   "app/api/suggestions POST": "buzón público de sugerencias; límite de envíos",
   "app/api/waiters/verify POST": "PIN del mesero, con límite de intentos (lib/rate-limit.ts)",
   "app/api/waiters/verify DELETE": "solo cierra la sesión del token que se envía",
@@ -43,6 +44,7 @@ const ADMIN_ONLY_READS = [
   "app/api/waiters GET", // incluye los PIN de los meseros
   "app/api/suggestions GET",
   "app/api/statistics GET",
+  "app/api/orders/delivery GET", // nombre, teléfono y dirección de los clientes
   "app/api/tenant/payments GET", // estado de la cuenta de ePayco
 ];
 

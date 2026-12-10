@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Navbar from "@/components/Navbar/page";
+import Footer from "@/containers/Footer/page";
 import { notFound } from "next/navigation";
 import { Bike, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { getTenant } from "@/lib/tenant";
@@ -33,7 +35,9 @@ export default async function PedidoPage({ searchParams }: { searchParams: Promi
   const ServiceIcon = service === "recoger" ? ShoppingBag : Bike;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-gray-50 to-primary-50 px-4 py-10 dark:from-gray-900 dark:to-primary-950">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-primary-50 dark:from-gray-900 dark:to-primary-950">
+      <Navbar />
+      <main className="px-4 pb-24 pt-28">
       <div className="mx-auto max-w-2xl">
         <p className="mb-1 text-sm font-semibold uppercase tracking-wide text-primary-700 dark:text-primary-400">{b.name}</p>
         <div className="mb-6 flex flex-wrap items-center gap-3">
@@ -128,6 +132,8 @@ export default async function PedidoPage({ searchParams }: { searchParams: Promi
           <Link href="/menu" className="font-semibold text-primary-700 hover:underline dark:text-primary-400">Ver el menú</Link>
         </p>
       </div>
-    </main>
+      </main>
+      <Footer />
+    </div>
   );
 }

@@ -59,6 +59,8 @@ export interface WhatsAppOrder {
   total: number;
   /** Página del pedido con fotos (/pedido?…), va arriba del mensaje */
   orderUrl?: string;
+  /** Número con el que quedó registrado en el panel (p. ej. "D-4K9Q2X") */
+  orderNumber?: string;
 }
 
 const cop = (n: number) => `$${Math.round(n).toLocaleString("es-CO")}`;
@@ -68,7 +70,7 @@ const cop = (n: number) => `$${Math.round(n).toLocaleString("es-CO")}`;
  * WhatsApp (computador sin fuente de emojis) salían como "�". Lo visual va en la página del pedido.
  */
 export const createOrderMessage = (number: string, order: WhatsAppOrder) => {
-  const lines = ["¡Hola! Quiero hacer este pedido:"];
+  const lines = [order.orderNumber ? `¡Hola! Quiero hacer este pedido (N.º ${order.orderNumber}):` : "¡Hola! Quiero hacer este pedido:"];
   if (order.orderUrl) lines.push("", `*Ver el pedido con fotos:* ${order.orderUrl}`);
   lines.push(
     "",

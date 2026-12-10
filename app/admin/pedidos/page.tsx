@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Clock, CheckCircle, ChefHat, Package, XCircle, RefreshCw } from "lucide-react";
+import { Clock, CheckCircle, ChefHat, Package, XCircle, RefreshCw, Bike, Armchair } from "lucide-react";
+import DeliveryOrders from "@/components/admin/DeliveryOrders";
 
 interface OrderItem {
   id: string;
@@ -57,7 +58,46 @@ const statusConfig = {
   },
 };
 
+/**
+ * Pedidos del restaurante en dos pestañas: domicilios / para recoger (los que llegan por WhatsApp
+ * desde el sitio, components/admin/DeliveryOrders.tsx) y los de las mesas (QR y meseros).
+ */
 export default function PedidosAdminPage() {
+  const [tab, setTab] = useState<"domicilios" | "mesas">("domicilios");
+  const tabs = [
+    { id: "domicilios" as const, label: "Domicilios y para recoger", icon: Bike },
+    { id: "mesas" as const, label: "Mesas", icon: Armchair },
+  ];
+  return (
+    <div className="min-h-screen">
+      <div className="max-w-7xl mx-auto px-4 pt-8">
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">Pedidos</h1>
+        <div role="tablist" className="mb-6 flex gap-1 border-b border-gray-200 dark:border-gray-700">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              role="tab"
+              type="button"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+                tab === id
+                  ? "border-primary-600 text-primary-700 dark:text-primary-300"
+                  : "border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
+              }`}
+            >
+              <Icon className="h-4 w-4" /> {label}
+            </button>
+          ))}
+        </div>
+        {tab === "domicilios" && <div className="pb-12"><DeliveryOrders /></div>}
+      </div>
+      {tab === "mesas" && <TableOrders />}
+    </div>
+  );
+}
+
+function TableOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>("all");
@@ -139,7 +179,7 @@ export default function PedidosAdminPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="py-16 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-primary-500 mx-auto mb-4"></div>
           <p className="text-gray-600 dark:text-gray-300">Cargando pedidos...</p>
@@ -149,17 +189,14 @@ export default function PedidosAdminPage() {
   }
 
   return (
-    <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-4 py-8">
+    <div>
+      <div className="max-w-7xl mx-auto px-4 pb-8">
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
-                Gestión de Pedidos
-              </h1>
               <p className="text-gray-600 dark:text-gray-400">
-                Panel de control para pedidos de mesas
+                Pedidos de las mesas (QR y meseros)
               </p>
             </div>
             <div className="flex gap-3">

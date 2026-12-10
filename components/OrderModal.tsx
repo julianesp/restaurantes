@@ -32,6 +32,7 @@ import { createOrderMessage } from "../utils/whatsapp";
 import { flyToCart } from "@/lib/fly-to-cart";
 import DataNotice from "@/components/DataNotice";
 import { orderLinkPath } from "@/lib/order-pricing";
+import { openPendingTab, saveDeliveryOrder, sendTabTo } from "@/lib/order-client";
 import ModalPortal from "@/components/ModalPortal";
 
 interface OrderModalProps {
@@ -279,17 +280,40 @@ const OrderModal = ({ isOpen, onClose }: OrderModalProps) => {
         await Swal.fire({ icon: "info", title: "Pedidos por teléfono", text: "Este restaurante aún no recibe pedidos en línea. Comunícate directamente con ellos.", confirmButtonColor: "rgb(var(--primary-500))" });
         return;
       }
-      const url = createOrderMessage(whatsapp, {
+      const service = formData.tipoServicio === "domicilio" ? "domicilio" : "recoger";
+      const address = service === "domicilio" ? `${formData.direccion}, ${formData.barrio}` : undefined;
+      // WhatsApp se abre en una pestaña preparada en este clic (si no, el navegador la bloquea)
+      const tab = openPendingTab();
+      setIsProcessingPayment(true);
+      // Se registra en el panel del restaurante; platos y precios los pone el servidor
+      const saved = await saveDeliveryOrder({
+        items: cart,
+        service,
+        delivery: false,
         name: formData.nombre,
         phone: formData.telefono,
-        service: formData.tipoServicio === "domicilio" ? "Domicilio" : "Recoger en el restaurante",
-        address: formData.tipoServicio === "domicilio" ? `${formData.direccion}, ${formData.barrio}` : undefined,
+        address,
         payment: paymentNote(payment, nequi),
-        items: cart.map((item) => ({ name: item.name, quantity: item.quantity, price: parseFloat(item.price.replace(/[$.,]/g, "")) })),
-        total: getCartTotal(),
-        orderUrl: `${window.location.origin}${orderLinkPath(cart, { service: formData.tipoServicio === "domicilio" ? "domicilio" : "recoger" })}`,
       });
-      window.open(url, "_blank", "noopener,noreferrer");
+      setIsProcessingPayment(false);
+      if (!saved.ok) {
+        tab?.close();
+        await Swal.fire({ icon: "error", title: "No se pudo enviar", text: saved.error, confirmButtonColor: "rgb(var(--primary-500))" });
+        return;
+      }
+      const { order } = saved;
+      const url = createOrderMessage(whatsapp, {
+        orderNumber: order.orderNumber,
+        name: formData.nombre,
+        phone: formData.telefono,
+        service: service === "domicilio" ? "Domicilio" : "Recoger en el restaurante",
+        address,
+        payment: paymentNote(payment, nequi),
+        items: order.items.map((i) => ({ name: i.name, quantity: i.quantity, price: i.unitPrice, details: i.details })),
+        total: order.total,
+        orderUrl: `${window.location.origin}${orderLinkPath(cart, { service })}`,
+      });
+      sendTabTo(tab, url);
       return;
     }
 

@@ -12,6 +12,8 @@ import { createOrderMessage } from "../../utils/whatsapp";
 import { useBranding } from "@/context/TenantContext";
 import PaymentChoice from "@/components/PaymentChoice";
 import { paymentNote, paymentOptions, type PaymentOptionId } from "@/lib/payment-options";
+import { formatChange, openPendingTab, quoteCart, saveDeliveryOrder, sendTabTo } from "@/lib/order-client";
+import Swal from "sweetalert2";
 import {
   User,
   Mail,
@@ -24,7 +26,7 @@ import {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, getCartTotal, clearCart } = useCart();
+  const { cart, getCartTotal, clearCart, applyQuote } = useCart();
   // Pago en línea (ePayco del restaurante), transferencia a Nequi o pago al recibir: los dos
   // últimos envían el pedido por WhatsApp
   const branding = useBranding();
@@ -33,6 +35,28 @@ export default function CheckoutPage() {
   const [selectedPayment, setSelectedPayment] = useState<PaymentOptionId>(options[0].id);
   const [isProcessing, setIsProcessing] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
+  // Pedido por WhatsApp ya registrado: número y enlace para volver a abrir el chat
+  const [sent, setSent] = useState<{ orderNumber: string; url: string; total: number } | null>(null);
+  const [priceNotice, setPriceNotice] = useState<string[]>([]);
+
+  // El carrito vive en el navegador y puede tener precios viejos: al abrir el checkout se ponen los
+  // del menú de hoy y se avisa lo que cambió
+  const cartKey = cart.map((i) => `${i.id}:${i.price}`).join("|");
+  useEffect(() => {
+    if (!cart.length) return;
+    let cancelled = false;
+    quoteCart(cart)
+      .then((q) => {
+        if (cancelled || q.changes.length === 0) return;
+        applyQuote(q.items, q.missing);
+        setPriceNotice(q.changes.map((c) => formatChange(c, formatPrice)));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartKey]);
 
   useEffect(() => {
     const script = document.createElement("script");
@@ -81,21 +105,67 @@ export default function CheckoutPage() {
         alert("Este restaurante aún no recibe pedidos en línea. Comunícate directamente con ellos.");
         return;
       }
-      const url = createOrderMessage(whatsapp, {
-        name: formData.name.trim(),
-        phone: formData.phone.trim(),
-        service: "Domicilio",
-        address: [formData.address, formData.city].filter((v) => v.trim()).join(", "),
-        notes: formData.notes.trim() || undefined,
-        payment: paymentNote(selectedPayment, nequi),
-        items: [
-          ...cart.map((item) => ({ name: item.name, quantity: item.quantity, price: parseFloat(String(item.price).replace(/[$.,]/g, "")), details: item.details, url: item.url })),
-          { name: "Envío", quantity: 1, price: deliveryCost },
-        ],
-        total,
-        orderUrl: `${window.location.origin}${orderLinkPath(cart, { service: "domicilio", delivery: true })}`,
-      });
-      window.open(url, "_blank", "noopener,noreferrer");
+      // WhatsApp se abre en una pestaña preparada en este clic (si no, el navegador la bloquea)
+      const tab = openPendingTab();
+      setIsProcessing(true);
+      try {
+        // 1) Precios de hoy: si algo cambió, se actualiza el carrito y el cliente revisa antes de enviar
+        const quote = await quoteCart(cart);
+        if (quote.changes.length) {
+          tab?.close();
+          applyQuote(quote.items, quote.missing);
+          setPriceNotice(quote.changes.map((c) => formatChange(c, formatPrice)));
+          await Swal.fire({
+            icon: "info",
+            title: "Actualizamos tu pedido",
+            html: `Algunos precios cambiaron:<br><br>${quote.changes.map((c) => formatChange(c, formatPrice)).join("<br>")}<br><br>Revisa el total y vuelve a enviar.`,
+            confirmButtonColor: "rgb(var(--primary-600))",
+          });
+          return;
+        }
+        // 2) Se registra en el panel del restaurante (platos y precios del servidor)
+        const address = [formData.address, formData.city].filter((v) => v.trim()).join(", ");
+        const saved = await saveDeliveryOrder({
+          items: cart,
+          service: "domicilio",
+          delivery: true,
+          name: formData.name.trim(),
+          phone: formData.phone.trim(),
+          address,
+          notes: formData.notes.trim(),
+          payment: paymentNote(selectedPayment, nequi),
+        });
+        if (!saved.ok) {
+          tab?.close();
+          await Swal.fire({ icon: "error", title: "No se pudo enviar", text: saved.error, confirmButtonColor: "rgb(var(--primary-600))" });
+          return;
+        }
+        // 3) Mensaje con lo guardado (mismos precios que verá el restaurante)
+        const { order } = saved;
+        const url = createOrderMessage(whatsapp, {
+          orderNumber: order.orderNumber,
+          name: formData.name.trim(),
+          phone: formData.phone.trim(),
+          service: "Domicilio",
+          address,
+          notes: formData.notes.trim() || undefined,
+          payment: paymentNote(selectedPayment, nequi),
+          items: [
+            ...order.items.map((i) => ({ name: i.name, quantity: i.quantity, price: i.unitPrice, details: i.details })),
+            ...(order.deliveryFee ? [{ name: "Envío", quantity: 1, price: order.deliveryFee }] : []),
+          ],
+          total: order.total,
+          orderUrl: `${window.location.origin}${orderLinkPath(cart, { service: "domicilio", delivery: true })}`,
+        });
+        sendTabTo(tab, url);
+        setSent({ orderNumber: order.orderNumber, url, total: order.total });
+        clearCart();
+      } catch {
+        tab?.close();
+        await Swal.fire({ icon: "error", title: "Sin conexión", text: "Revisa tu internet e intenta de nuevo.", confirmButtonColor: "rgb(var(--primary-600))" });
+      } finally {
+        setIsProcessing(false);
+      }
       return;
     }
 
@@ -171,6 +241,38 @@ export default function CheckoutPage() {
       setIsProcessing(false);
     }
   };
+
+  if (sent) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-primary-50 dark:from-gray-900 dark:to-primary-950">
+        <Navbar />
+        <div className="pt-32 px-4 pb-16">
+          <div className="max-w-md mx-auto bg-white dark:bg-gray-800 rounded-2xl p-8 text-center shadow-2xl">
+            <div className="w-16 h-16 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-5">
+              <CheckCircle className="w-10 h-10 text-white" />
+            </div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Pedido {sent.orderNumber}</h1>
+            <p className="text-gray-600 dark:text-gray-300 mb-2">
+              {branding.name} ya lo tiene registrado. Termina de enviarlo en WhatsApp para que te lo confirmen.
+            </p>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">Total: <strong>{formatPrice(sent.total)}</strong></p>
+            <a
+              href={sent.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-press inline-flex w-full justify-center rounded-xl bg-[#25D366] px-6 py-3 font-semibold text-white hover:bg-[#1ebe5b]"
+            >
+              Abrir WhatsApp otra vez
+            </a>
+            <button onClick={() => router.push("/menu")} className="mt-3 text-sm font-semibold text-primary-600 hover:underline">
+              Volver al menú
+            </button>
+          </div>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   if (cart.length === 0 && !showSuccess) {
     return (
@@ -356,6 +458,15 @@ export default function CheckoutPage() {
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
                   Resumen del Pedido
                 </h2>
+
+                {priceNotice.length > 0 && (
+                  <div role="status" className="mb-5 rounded-xl border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-900 dark:border-yellow-900/50 dark:bg-yellow-950/40 dark:text-yellow-100">
+                    <p className="font-semibold">Actualizamos los precios de tu pedido:</p>
+                    <ul className="mt-1 space-y-0.5">
+                      {priceNotice.map((line) => <li key={line}>{line}</li>)}
+                    </ul>
+                  </div>
+                )}
 
                 <div className="space-y-4 mb-6">
                   {cart.map((item) => (

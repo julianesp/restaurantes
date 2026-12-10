@@ -24,6 +24,8 @@ interface CartContextType {
   clearCart: () => void;
   getCartTotal: () => number;
   getCartCount: () => number;
+  /** Pone el nombre, precio y foto actuales del menú y quita los platos que ya no están. */
+  applyQuote: (items: Array<{ id: string; name: string; unitPrice: number; image?: string | null }>, missing: string[]) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -96,6 +98,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }, 0);
   };
 
+  const applyQuote: CartContextType["applyQuote"] = (items, missing) => {
+    const byId = new Map(items.map((i) => [i.id, i]));
+    setCart((prev) =>
+      prev
+        .filter((item) => !missing.includes(String(item.id)))
+        .map((item) => {
+          const q = byId.get(String(item.id));
+          return q ? { ...item, name: q.name, price: q.unitPrice.toLocaleString("es-CO"), image: item.image || q.image || undefined } : item;
+        })
+    );
+  };
+
   const getCartCount = () => {
     return cart.reduce((count, item) => count + item.quantity, 0);
   };
@@ -110,6 +124,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         clearCart,
         getCartTotal,
         getCartCount,
+        applyQuote,
       }}
     >
       {children}
