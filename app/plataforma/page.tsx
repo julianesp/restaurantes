@@ -314,7 +314,7 @@ export default function PlataformaPage() {
                 </li>
                 <li className="inline-flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 shrink-0" />
-                  Pagos seguros con ePayco
+                  Pagos seguros con Davipay (ePayco)
                 </li>
                 <li>Soporte en español</li>
               </ul>
