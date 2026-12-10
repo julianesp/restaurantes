@@ -273,8 +273,9 @@ export default function PlataformaPage() {
             </Link>
           </div>
           {/* Datos y enlaces */}
-          <div className="grid gap-10 border-t border-white/15 pt-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
-            <div>
+          {/* Celular y tableta: marca arriba, Producto | Para restaurantes en dos columnas, contacto abajo */}
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 border-t border-white/15 pt-12 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
+            <div className="col-span-2 lg:col-span-1">
               <Link href="/" aria-label="Brasaya, inicio" className="group mb-4 inline-flex [&_.font-display]:!text-white [&_.font-display_span]:!text-[#FFD166]">
                 <BrasayaLogo size={34} />
               </Link>
@@ -302,7 +303,7 @@ export default function PlataformaPage() {
               </ul>
             </nav>
 
-            <div>
+            <div className="col-span-2 lg:col-span-1">
               <h3 className="mb-4 text-sm font-semibold text-white">Contacto</h3>
               <ul className="space-y-3 text-sm text-white/75">
                 <li>
