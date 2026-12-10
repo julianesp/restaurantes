@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Menu, X } from "lucide-react";
 import BrasayaLogo from "@/components/BrasayaLogo";
 import ThemeToggle from "@/components/ThemeToggle";
 
@@ -8,34 +10,102 @@ import ThemeToggle from "@/components/ThemeToggle";
  * Cabecera fija y transparente (solo desenfoque) de la landing de Brasaya. El texto se vuelve
  * legible sobre cualquier fondo gracias al contorno (ver .nav-outline-* en globals.css).
  */
+const SECTIONS = [
+  { href: "#servicios", label: "Servicios" },
+  { href: "#recorrido", label: "Recorrido" },
+  { href: "#empezar", label: "Cómo empezar" },
+  { href: "#precio", label: "Precio" },
+];
+
 export default function PlatformHeader() {
+  // Menú hamburguesa del celular (debajo de md): secciones + Iniciar sesión
+  const [open, setOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onDown = (e: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onResize = () => window.innerWidth >= 768 && setOpen(false);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [open]);
+
   // Texto oscuro con contorno blanco en tema claro (se lee sobre foto o fondo claro); claro en tema oscuro
   const link = "rounded-full px-3.5 py-2 transition-colors duration-200 text-gray-900 hover:text-black hover:bg-white/25 nav-outline-white dark:text-gray-100 dark:hover:text-white dark:hover:bg-white/[0.12]";
 
   return (
-    <header className="fixed inset-x-0 top-0 z-40 rounded-b-3xl border-b-2 border-primary-500 bg-transparent shadow-[0_10px_24px_-12px_rgb(var(--primary-600)/0.55)] backdrop-blur-xl backdrop-saturate-150">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link href="/" aria-label="Brasaya, inicio" className="group">
+    <header ref={headerRef} className="fixed inset-x-0 top-0 z-40 rounded-b-3xl border-b-2 border-primary-500 bg-transparent shadow-[0_10px_24px_-12px_rgb(var(--primary-600)/0.55)] backdrop-blur-xl backdrop-saturate-150">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+        <Link href="/" aria-label="Brasaya, inicio" className="group min-w-0">
           <BrasayaLogo size={32} outline />
         </Link>
         <nav className="hidden items-center gap-1 text-[15px] font-medium md:flex">
-          <a href="#servicios" className={link}>Servicios</a>
-          <a href="#recorrido" className={link}>Recorrido</a>
-          <a href="#empezar" className={link}>Cómo empezar</a>
-          <a href="#precio" className={link}>Precio</a>
+          {SECTIONS.map((s) => (
+            <a key={s.href} href={s.href} className={link}>{s.label}</a>
+          ))}
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <ThemeToggle />
           {/* /admin en el dominio raíz reparte: admin de Brasaya → /panel, dueño o equipo → su restaurante,
               sin restaurante → /registro. Sin sesión, el proxy pide iniciarla primero. <a>: puede saltar a otro subdominio */}
-          <a href="/admin" className={`hidden text-sm font-semibold sm:inline-flex ${link}`}>
+          <a href="/admin" className={`hidden text-sm font-semibold md:inline-flex ${link}`}>
             Iniciar sesión
           </a>
-          <Link href="/registro" className="btn-press rounded-full bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">
+          <Link href="/registro" className="btn-press hidden whitespace-nowrap rounded-full bg-primary-600 px-4 py-2 text-sm font-semibold md:inline-flex text-white hover:bg-primary-700">
             Probar gratis
           </Link>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-controls="platform-mobile-menu"
+            aria-label={open ? "Cerrar menú" : "Abrir menú"}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white/95 text-gray-800 shadow-sm backdrop-blur hover:bg-white dark:border-gray-700 dark:bg-gray-900/80 dark:text-gray-100 dark:hover:bg-gray-800 md:hidden"
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
         </div>
       </div>
+      {open && (
+        <nav
+          id="platform-mobile-menu"
+          className="mx-3 mb-3 rounded-2xl border border-stone-200 bg-[#fafaf9] p-2 shadow-xl dark:border-stone-700 dark:bg-stone-900 md:hidden"
+        >
+          {SECTIONS.map((s) => (
+            <a
+              key={s.href}
+              href={s.href}
+              onClick={() => setOpen(false)}
+              className="block rounded-xl px-4 py-3 text-base font-medium text-stone-800 hover:bg-primary-50 dark:text-stone-100 dark:hover:bg-white/10"
+            >
+              {s.label}
+            </a>
+          ))}
+          <div className="my-1 border-t border-stone-200 dark:border-stone-700" />
+          <a
+            href="/admin"
+            className="block rounded-xl px-4 py-3 text-base font-semibold text-primary-700 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-white/10"
+          >
+            Iniciar sesión
+          </a>
+          <Link
+            href="/registro"
+            onClick={() => setOpen(false)}
+            className="btn-press mt-1 block rounded-xl bg-primary-600 px-4 py-3 text-center text-base font-semibold text-white hover:bg-primary-700"
+          >
+            Probar gratis
+          </Link>
+        </nav>
+      )}
     </header>
   );
 }
