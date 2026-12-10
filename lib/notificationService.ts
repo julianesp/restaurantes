@@ -57,6 +57,20 @@ async function sendTelegramMessage(message: string, target: NotifyTarget): Promi
   }
 }
 
+/** Recordatorio de la mensualidad de Brasaya al chat de Telegram del restaurante (cron diario). */
+export async function notifyBillingReminder(
+  data: { endsLabel: string; trial: boolean; price: string; payUrl: string },
+  target: NotifyTarget
+): Promise<boolean> {
+  const what = data.trial ? 'Tu prueba gratis de Brasaya' : 'Tu mensualidad de Brasaya';
+  const message =
+    `🔔 <b>Recordatorio de pago</b>\n` +
+    `${what} vence el <b>${escapeHtml(data.endsLabel)}</b>.\n` +
+    `Valor del mes: ${escapeHtml(data.price)}\n\n` +
+    `Paga aquí para que tu sitio siga activo:\n${escapeHtml(data.payUrl)}`;
+  return sendTelegramMessage(message, target);
+}
+
 const escapeHtml = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
