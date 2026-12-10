@@ -82,7 +82,7 @@ export default function PlatformHeader() {
       {open && (
         <nav
           id="platform-mobile-menu"
-          className="fixed inset-x-3 top-[4.5rem] z-40 rounded-2xl border border-white/60 bg-white/70 p-2 shadow-xl backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-stone-900/70 md:hidden"
+          className="fixed inset-x-3 top-[4.5rem] z-40 rounded-2xl border border-white/60 bg-white/55 p-2 shadow-xl backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-stone-900/55 md:hidden"
         >
           {SECTIONS.map((s) => (
             <a
