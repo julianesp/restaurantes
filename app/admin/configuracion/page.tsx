@@ -6,6 +6,7 @@ import ImageUploader from "@/components/admin/ImageUploader";
 import PaymentAccountSettings from "@/components/admin/PaymentAccountSettings";
 import ScheduleEditor from "@/components/admin/ScheduleEditor";
 import TelegramConnect from "@/components/admin/TelegramConnect";
+import HighlightTarget from "@/components/admin/HighlightTarget";
 import { CreditCard } from "lucide-react";
 import { defaultSchedule, parseSchedule } from "@/lib/hours";
 
@@ -85,6 +86,7 @@ export default function ConfiguracionPage() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
+      <HighlightTarget ready />
       <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">Configuración del restaurante</h1>
       <p className="text-sm text-gray-600 dark:text-gray-300 mb-6">
         Tu sitio: <strong>{data.slug}</strong> · Plan: {data.plan}
@@ -99,7 +101,7 @@ export default function ConfiguracionPage() {
             <input id="name" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={60} className={input} />
           </div>
 
-          <div>
+          <div id="logo">
             <span className="block text-sm font-medium mb-1 text-gray-800 dark:text-gray-200">Logo</span>
             <ImageUploader value={settings.logo_url || ""} onChange={(url: string) => set("logo_url", url)} />
           </div>
@@ -114,7 +116,7 @@ export default function ConfiguracionPage() {
         <section className="space-y-4">
           <h2 className="font-semibold text-gray-900 dark:text-white">Contacto e información</h2>
           {FIELDS.map((f) => (
-            <div key={f.key}>
+            <div key={f.key} data-field>
               <label htmlFor={f.key} className="block text-sm font-medium mb-1 text-gray-800 dark:text-gray-200">{f.label}</label>
               {f.multiline ? (
                 <textarea id={f.key} rows={4} value={settings[f.key] || ""} onChange={(e) => set(f.key, e.target.value)} className={input} />
@@ -126,7 +128,7 @@ export default function ConfiguracionPage() {
           ))}
         </section>
 
-        <section className="space-y-3">
+        <section id="horario" className="space-y-3">
           <h2 className="font-semibold text-gray-900 dark:text-white">Horario de atención</h2>
           <p className="text-sm text-gray-600 dark:text-gray-300">
             Activa los días que abres y toca las horas para cambiarlas: desliza los números hacia arriba o hacia abajo.

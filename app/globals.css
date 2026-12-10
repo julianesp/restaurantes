@@ -666,3 +666,20 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .nf-flame { animation: none; }
 }
+
+/* Campo que falta llenar: al llegar desde un "Agregar…" de la portada (/admin/configuracion#campo)
+   se resalta su contorno con el color de la marca (components/admin/HighlightTarget.tsx). */
+.field-highlight {
+  border-radius: 0.75rem;
+  outline: 3px solid rgb(var(--primary-500));
+  outline-offset: 6px;
+  animation: field-highlight-pulse 1.2s var(--ease-out, ease-out) 3;
+}
+@keyframes field-highlight-pulse {
+  0%   { box-shadow: 0 0 0 0 rgb(var(--primary-500) / 0.45); }
+  70%  { box-shadow: 0 0 0 14px rgb(var(--primary-500) / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(var(--primary-500) / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-highlight { animation: none; }
+}

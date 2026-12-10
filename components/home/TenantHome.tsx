@@ -241,20 +241,20 @@ export default async function TenantHome({ tenant }: { tenant: Tenant }) {
             {b.tagline ? (
               <p className="mb-6 max-w-[56ch] text-lg leading-relaxed text-gray-600 dark:text-gray-300">{b.tagline}</p>
             ) : canEdit ? (
-              <p className="mb-6"><MissingText href={CONFIG}>Escribe un eslogan (ej: “Sazón de casa desde 1998”)</MissingText></p>
+              <p className="mb-6"><MissingText href={`${CONFIG}#tagline`}>Escribe un eslogan (ej: “Sazón de casa desde 1998”)</MissingText></p>
             ) : null}
             <div className="flex flex-wrap gap-2.5 text-sm">
               {schedule || b.hours ? (
                 <span className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3.5 py-2 text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
                   <Clock className="h-4 w-4 text-primary-600" /> {schedule ? `Hoy: ${formatRange(schedule[today])}` : b.hours}
                 </span>
-              ) : canEdit && <MissingText href={CONFIG}>Agregar horario</MissingText>}
+              ) : canEdit && <MissingText href={`${CONFIG}#horario`}>Agregar horario</MissingText>}
               {place ? (
                 <span className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3.5 py-2 text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
                   <MapPin className="h-4 w-4 text-primary-600" /> {place}
                 </span>
               ) : null}
-              {!b.address && canEdit && <MissingText href={CONFIG}>Agregar dirección</MissingText>}
+              {!b.address && canEdit && <MissingText href={`${CONFIG}#address`}>Agregar dirección</MissingText>}
             </div>
           </div>
         </section>
@@ -457,7 +457,7 @@ export default async function TenantHome({ tenant }: { tenant: Tenant }) {
               {b.about ? (
                 <p className="max-w-[65ch] whitespace-pre-line text-lg leading-relaxed text-stone-300">{b.about}</p>
               ) : canEdit ? (
-                <MissingText href={CONFIG} onDark>Cuenta tu historia: quiénes son y qué los hace especiales</MissingText>
+                <MissingText href={`${CONFIG}#about`} onDark>Cuenta tu historia: quiénes son y qué los hace especiales</MissingText>
               ) : (
                 <p className="max-w-[65ch] text-lg leading-relaxed text-stone-300">
                   {b.tagline || `Gracias por visitar ${b.name}. Te esperamos.`}
@@ -474,14 +474,14 @@ export default async function TenantHome({ tenant }: { tenant: Tenant }) {
                 <ul className="space-y-4 text-gray-700 dark:text-gray-300">
                   <li className="flex items-start gap-3">
                     <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
-                    {b.address ? <span>{place}</span> : canEdit ? <MissingText href={CONFIG}>Agregar dirección</MissingText> : <span>{b.city}</span>}
+                    {b.address ? <span>{place}</span> : canEdit ? <MissingText href={`${CONFIG}#address`}>Agregar dirección</MissingText> : <span>{b.city}</span>}
                   </li>
                   {(b.whatsapp || canEdit) && (
                     <li className="flex items-start gap-3">
                       <MessageCircle className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
                       {b.whatsapp ? (
                         <a href={waUrl(b.whatsapp)} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary-600 hover:underline">Pedir por WhatsApp</a>
-                      ) : <MissingText href={CONFIG}>Agregar WhatsApp para recibir pedidos</MissingText>}
+                      ) : <MissingText href={`${CONFIG}#whatsapp`}>Agregar WhatsApp para recibir pedidos</MissingText>}
                     </li>
                   )}
                   {b.phone && (
@@ -498,7 +498,7 @@ export default async function TenantHome({ tenant }: { tenant: Tenant }) {
                         <Icon className="h-4 w-4" /> {label}
                       </a>
                     ))}
-                    {canEdit && socials.length === 0 && <MissingText href={CONFIG}>Agregar Instagram o Facebook</MissingText>}
+                    {canEdit && socials.length === 0 && <MissingText href={`${CONFIG}#instagram_url`}>Agregar Instagram o Facebook</MissingText>}
                   </div>
                 )}
               </div>
@@ -523,7 +523,7 @@ export default async function TenantHome({ tenant }: { tenant: Tenant }) {
                 ) : b.hours ? (
                   <span>{b.hours}</span>
                 ) : canEdit ? (
-                  <MissingText href={CONFIG}>Agregar horario</MissingText>
+                  <MissingText href={`${CONFIG}#horario`}>Agregar horario</MissingText>
                 ) : (
                   <span>Consulta nuestro horario por WhatsApp</span>
                 )}
