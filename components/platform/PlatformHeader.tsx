@@ -82,14 +82,14 @@ export default function PlatformHeader() {
       {open && (
         <nav
           id="platform-mobile-menu"
-          className="fixed inset-x-3 top-[4.5rem] z-40 rounded-2xl border border-white/60 bg-white/55 p-2 shadow-xl backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-stone-900/55 md:hidden"
+          className="fixed inset-x-3 top-[4.5rem] z-40 rounded-2xl border border-white/60 bg-white/40 p-2 shadow-xl backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-stone-900/40 md:hidden"
         >
           {SECTIONS.map((s) => (
             <a
               key={s.href}
               href={s.href}
               onClick={() => setOpen(false)}
-              className="text-outline-black block rounded-xl px-4 py-3 text-base font-semibold hover:bg-white/30 dark:hover:bg-white/10"
+              className="text-outline-black block rounded-xl px-4 py-3 text-center text-base font-semibold hover:bg-white/30 dark:hover:bg-white/10"
             >
               {s.label}
             </a>
