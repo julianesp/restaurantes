@@ -119,10 +119,10 @@ export default function PlataformaPage() {
         {/* Presentación de la plataforma */}
         <section className="px-4 py-20 sm:px-6 md:py-24">
           <div className="mx-auto max-w-6xl">
-            <h1 className="mb-5 max-w-3xl text-4xl font-bold leading-[1.05] text-gray-950 dark:text-white md:text-5xl lg:text-6xl">
+            <h1 data-aos="fade-up" data-aos-once="false" className="mb-5 max-w-3xl text-4xl font-bold leading-[1.05] text-gray-950 dark:text-white md:text-5xl lg:text-6xl">
               Tu restaurante, <span className="text-primary-600 dark:text-primary-400">encendido</span> en línea
             </h1>
-            <p className="max-w-[56ch] text-lg leading-relaxed text-gray-600 dark:text-gray-300">
+            <p data-aos="fade-up" data-aos-once="false" data-aos-delay="100" className="max-w-[56ch] text-lg leading-relaxed text-gray-600 dark:text-gray-300">
               Brasaya reúne la carta, los pedidos, la cocina y las ventas de tu restaurante en un solo lugar. Sin instalar
               nada y por {PRICE} al mes.
             </p>
@@ -132,7 +132,7 @@ export default function PlataformaPage() {
         {/* Servicios: mosaico */}
         <section id="servicios" className="scroll-mt-24 px-4 py-20 sm:px-6 md:py-28">
           <div className="mx-auto max-w-6xl">
-            <div className="mb-10 max-w-2xl">
+            <div data-aos="fade-up" data-aos-once="false" className="mb-10 max-w-2xl">
               <h2 className="mb-3 text-3xl font-bold text-gray-950 dark:text-white md:text-4xl">
                 Todo lo que tu restaurante necesita
               </h2>
@@ -143,7 +143,7 @@ export default function PlataformaPage() {
 
             <div className="grid gap-4 sm:grid-cols-2 lg:auto-rows-[220px] lg:grid-cols-4">
               {/* Celda grande: menú digital, con foto */}
-              <article className="relative overflow-hidden rounded-3xl bg-gray-900 sm:col-span-2 lg:row-span-2">
+              <article data-aos="fade-up" data-aos-once="false" className="relative overflow-hidden rounded-3xl bg-gray-900 sm:col-span-2 lg:row-span-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={PHOTO(1)} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
@@ -158,9 +158,11 @@ export default function PlataformaPage() {
                 </div>
               </article>
 
-              {services.map((s) => (
+              {services.map((s, i) => (
                 <article
                   key={s.title}
+                  data-aos="fade-up" data-aos-once="false"
+                  data-aos-delay={(i % 2) * 80}
                   className="flex flex-col justify-between gap-6 rounded-3xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900"
                 >
                   <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-50 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">
@@ -174,7 +176,7 @@ export default function PlataformaPage() {
               ))}
 
               {/* Celda ancha con el color de marca: sitio propio */}
-              <article className="flex flex-col justify-between gap-6 rounded-3xl bg-primary-600 p-7 text-white sm:col-span-2">
+              <article data-aos="fade-up" data-aos-once="false" className="flex flex-col justify-between gap-6 rounded-3xl bg-primary-600 p-7 text-white sm:col-span-2">
                 <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15">
                   <Globe className="h-5 w-5" />
                 </span>
@@ -203,12 +205,12 @@ export default function PlataformaPage() {
         {/* Cómo empezar */}
         <section id="empezar" className="scroll-mt-24 px-4 py-20 sm:px-6 md:py-28">
           <div className="mx-auto max-w-6xl">
-            <h2 className="mb-12 text-3xl font-bold text-white md:text-4xl">Empieza hoy mismo</h2>
+            <h2 data-aos="fade-up" data-aos-once="false" className="mb-12 text-3xl font-bold text-white md:text-4xl">Empieza hoy mismo</h2>
             <ol className="relative grid gap-10 md:grid-cols-3 md:gap-8">
               {/* Línea que une las tres acciones (escritorio) */}
               <span aria-hidden className="absolute left-0 right-0 top-6 hidden h-px bg-white/15 md:block" />
-              {start.map((s) => (
-                <li key={s.title} className="relative">
+              {start.map((s, i) => (
+                <li key={s.title} data-aos="fade-up" data-aos-once="false" data-aos-delay={i * 100} className="relative">
                   <span className="relative mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-primary-600 text-white ring-8 ring-[#141110]">
                     <s.icon className="h-5 w-5" />
                   </span>
@@ -221,7 +223,7 @@ export default function PlataformaPage() {
         </section>
         {/* Precio */}
         <section id="precio" className="scroll-mt-24 px-4 sm:px-6">
-          <div className="mx-auto grid max-w-6xl items-center gap-10 rounded-[32px] border border-gray-200 bg-white p-7 dark:border-gray-800 dark:bg-gray-900 sm:p-10 md:grid-cols-[0.9fr_1.1fr]">
+          <div data-aos="fade-up" data-aos-once="false" className="mx-auto grid max-w-6xl items-center gap-10 rounded-[32px] border border-gray-200 bg-white p-7 dark:border-gray-800 dark:bg-gray-900 sm:p-10 md:grid-cols-[0.9fr_1.1fr]">
             <div>
               <h2 className="mb-3 text-3xl font-bold text-gray-950 dark:text-white md:text-4xl">Un solo plan, todo incluido</h2>
               <p className="mb-6 text-gray-600 dark:text-gray-300">Sin costos de instalación ni contratos de permanencia.</p>
@@ -257,7 +259,7 @@ export default function PlataformaPage() {
       <footer data-nav-dark className="relative bg-primary-700 text-white dark:bg-primary-900">
         <EmberEdge />
         <div className="mx-auto max-w-6xl px-4 pb-10 pt-20 sm:px-6">
-          <div className="mb-16 flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
+          <div data-aos="fade-up" data-aos-once="false" className="mb-16 flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
             <div className="max-w-xl">
               <h2 className="mb-3 text-3xl font-bold md:text-4xl">Enciende tu restaurante en línea</h2>
               <p className="text-lg text-white/80">14 días gratis, sin tarjeta de crédito. Después, {PRICE} al mes.</p>
