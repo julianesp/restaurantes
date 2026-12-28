@@ -53,6 +53,12 @@ export const LIMITS = { sections: 10, options: 16, title: 60, name: 80, descript
 
 const ID_RE = /^[a-z0-9]{4,16}$/;
 
+/**
+ * Opción reservada "sin esta parte": `{ [sección]: ["nada"] }` = el cliente no quiere esa parte del
+ * plato (sin sopa, sin principio, sin jugo). No cambia el precio y va a la cocina como "Sin sopa".
+ */
+export const NONE_OPTION = "nada";
+
 /** Identificador corto para secciones y opciones (va en el enlace del pedido). */
 export function shortId(): string {
   const bytes = new Uint8Array(6);
@@ -79,8 +85,8 @@ export function parseSections(input: unknown, newId: () => string = shortId): Me
   if (!Array.isArray(input)) return [];
   const seen = new Set<string>();
   const id = (v: unknown) => {
-    let out = typeof v === "string" && ID_RE.test(v) && !seen.has(v) ? v : newId();
-    while (seen.has(out)) out = newId();
+    let out = typeof v === "string" && ID_RE.test(v) && v !== NONE_OPTION && !seen.has(v) ? v : newId();
+    while (seen.has(out) || out === NONE_OPTION) out = newId();
     seen.add(out);
     return out;
   };
@@ -156,6 +162,8 @@ export interface PricedLine {
   section: string;
   mode: SectionMode;
   options: MealOption[];
+  /** El cliente no quiere esta parte ("Sin sopa") */
+  removed?: boolean;
 }
 
 export type PricedMeal =
@@ -170,6 +178,10 @@ export function priceSelection(meal: DailyMeal, selection: MealSelection): Price
   let unitPrice = meal.price;
   const lines: PricedLine[] = [];
   for (const s of meal.sections) {
+    if ((selection[s.id] ?? []).includes(NONE_OPTION)) {
+      lines.push({ section: s.title, mode: s.mode, options: [], removed: true });
+      continue;
+    }
     if (s.mode === "included") {
       lines.push({ section: s.title, mode: s.mode, options: s.options });
       continue;
@@ -188,7 +200,11 @@ export function priceSelection(meal: DailyMeal, selection: MealSelection): Price
 
 /** Líneas legibles del plato armado: "Proteína: Pollo apanado (+$2.000)". */
 export function selectionDetails(lines: PricedLine[]): string[] {
-  return lines.map((l) => `${l.section}: ${l.options.map((o) => (o.extra ? `${o.name} (+${cop(o.extra)})` : o.name)).join(", ")}`);
+  return lines.map((l) =>
+    l.removed
+      ? `Sin ${l.section.charAt(0).toLowerCase()}${l.section.slice(1)}`
+      : `${l.section}: ${l.options.map((o) => (o.extra ? `${o.name} (+${cop(o.extra)})` : o.name)).join(", ")}`
+  );
 }
 
 // Enlace del pedido (/hoy/pedido?m=<meal>&s=<sección>.<opción>-<opción>~…&n=<cantidad>): solo ids de

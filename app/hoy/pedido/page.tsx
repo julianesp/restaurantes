@@ -48,7 +48,11 @@ export default async function PedidoAlmuerzoPage({ searchParams }: { searchParam
               <p className="shrink-0 text-xl font-bold tabular-nums text-gray-950 dark:text-white">{cop(priced.unitPrice * quantity)}</p>
             </header>
             <div className="space-y-6 p-5">
-              {priced.lines.map((line) => (
+              {priced.lines.map((line) => line.removed ? (
+                <p key={line.section} className="rounded-xl bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                  Sin {line.section.charAt(0).toLowerCase() + line.section.slice(1)}
+                </p>
+              ) : (
                 <section key={line.section}>
                   <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{line.section}</h3>
                   <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">

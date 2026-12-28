@@ -8,7 +8,7 @@ import SteamingPlate from "@/components/SteamingPlate";
 import { useCart } from "@/context/CartContext";
 import { waNumber } from "@/utils/whatsapp";
 import {
-  cop, defaultSelection, encodeSelection, mealOrderMessage, orderPath, priceSelection, selectionDetails,
+  cop, defaultSelection, encodeSelection, mealOrderMessage, orderPath, priceSelection, selectionDetails, NONE_OPTION,
   type DailyMeal, type MealSection, type MealSelection,
 } from "@/lib/daily-meal";
 
@@ -58,6 +58,15 @@ export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; o
   const [added, setAdded] = useState(false);
 
   const priced = useMemo(() => priceSelection(meal, selection), [meal, selection]);
+
+  // "Sin sopa", "Sin principio"…: quita esa parte del plato (no cambia el precio)
+  const toggleRemoved = (section: MealSection) => {
+    setAdded(false);
+    setSelection((prev) => {
+      const removed = (prev[section.id] ?? []).includes(NONE_OPTION);
+      return { ...prev, [section.id]: removed ? (section.mode === "one" ? [section.options[0].id] : []) : [NONE_OPTION] };
+    });
+  };
 
   const toggle = (section: MealSection, optionId: string) => {
     if (section.mode === "included") return;
@@ -133,12 +142,34 @@ export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; o
       <div className="space-y-7 p-5 sm:p-6">
         {meal.sections.map((section) => {
           const chosen = selection[section.id] ?? [];
+          const removed = chosen.includes(NONE_OPTION);
+          const sinLabel = `Sin ${section.title.charAt(0).toLowerCase()}${section.title.slice(1)}`;
           return (
             <section key={section.id} aria-labelledby={`sec-${meal.id}-${section.id}`}>
-              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 id={`sec-${meal.id}-${section.id}`} className="text-lg font-semibold text-gray-950 dark:text-white">{section.title}</h3>
-                <span className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{HINT[section.mode]}</span>
+                <span className="flex items-center gap-2">
+                  {!removed && <span className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{HINT[section.mode]}</span>}
+                  {/* Quitar esta parte del plato: "Sin sopa", "Sin principio", "Sin jugo" */}
+                  <button
+                    type="button"
+                    onClick={() => toggleRemoved(section)}
+                    aria-pressed={removed}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                      removed
+                        ? "bg-gray-900 text-white dark:bg-white dark:text-gray-900"
+                        : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                    }`}
+                  >
+                    {removed ? `✓ ${sinLabel}` : sinLabel}
+                  </button>
+                </span>
               </div>
+              {removed ? (
+                <p className="rounded-2xl border border-dashed border-gray-300 px-4 py-3 text-sm text-gray-600 dark:border-gray-700 dark:text-gray-300">
+                  {sinLabel}. Toca el botón otra vez si sí la quiere.
+                </p>
+              ) : (
               <div
                 role={section.mode === "many" ? "group" : section.mode === "included" ? "list" : "radiogroup"}
                 aria-labelledby={`sec-${meal.id}-${section.id}`}
@@ -184,6 +215,7 @@ export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; o
                   );
                 })}
               </div>
+              )}
             </section>
           );
         })}

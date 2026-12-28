@@ -2,7 +2,7 @@
 
 import {
   decodeSelection, defaultSelection, encodeSelection, mealFromRow, mealOrderMessage, orderPath,
-  parseMealInput, parseSections, priceSelection, dailyMenuShareText, clampQuantity, type DailyMeal,
+  parseMealInput, parseSections, priceSelection, dailyMenuShareText, clampQuantity, selectionDetails, NONE_OPTION, type DailyMeal,
 } from "@/lib/daily-meal";
 
 let n = 0;
@@ -84,6 +84,17 @@ describe("priceSelection", () => {
     expect(priceSelection(meal, { prot: ["poll", "res1"] })).toMatchObject({ ok: false });
     expect(priceSelection(meal, { prot: ["poll"], sopa: ["arro", "otra"] })).toMatchObject({ ok: false });
     expect(priceSelection(meal, { prot: ["inventada"] })).toMatchObject({ ok: false });
+  });
+
+  it("'Sin …': el cliente quita una parte (aunque sea incluida) sin cambiar el precio; viaja en el enlace", () => {
+    const sel = { sopa: [NONE_OPTION], band: [NONE_OPTION], prot: ["res1"] };
+    const r = priceSelection(meal, sel);
+    expect(r).toMatchObject({ ok: true, unitPrice: 18000 });
+    if (!r.ok) throw new Error();
+    expect(selectionDetails(r.lines)).toEqual(["Sin sopa", "Sin bandeja", "Proteína: Carne de res (+$3.000)"]);
+    expect(decodeSelection(encodeSelection(sel))).toEqual(sel);
+    // Nadie puede llamar "nada" a una opción real
+    expect(parseSections([{ title: "Bebida", mode: "one", options: [{ id: NONE_OPTION, name: "Jugo" }] }], seqId)[0].options[0].id).not.toBe(NONE_OPTION);
   });
 
   it("la selección por defecto es válida y cuesta el precio base", () => {

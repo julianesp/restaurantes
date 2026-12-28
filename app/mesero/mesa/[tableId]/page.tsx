@@ -3,8 +3,10 @@
 import { useParams, useRouter } from "next/navigation";
 import { flyToCart } from "@/lib/fly-to-cart";
 import { useState, useEffect } from "react";
-import { Plus, Minus, Send, Star, ArrowLeft, ChefHat, X, CheckCircle } from "lucide-react";
+import { Plus, Minus, Send, Star, ArrowLeft, ChefHat, X, CheckCircle, UtensilsCrossed } from "lucide-react";
 import { useWaiterSession } from "@/components/mesero/WaiterSession";
+import MealBuilder, { type BuiltMeal } from "@/components/meal/MealBuilder";
+import type { DailyMeal } from "@/lib/daily-meal";
 
 interface MenuItem {
   id: string;
@@ -36,6 +38,8 @@ export default function MeseroTablePage() {
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [dailySpecials, setDailySpecials] = useState<DailySpecial[]>([]);
+  // Almuerzo del día armado (sopa, bandeja, proteína a elegir…): el mesero lo arma como el cliente lo pide
+  const [meals, setMeals] = useState<DailyMeal[]>([]);
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -44,7 +48,7 @@ export default function MeseroTablePage() {
   const [notes, setNotes] = useState("");
   const [quickOptions, setQuickOptions] = useState<string[]>([]);
 
-  const QUICK_OPTIONS = ["Sin arroz", "Con aromática", "Solo bandeja", "Con sopa"];
+  const QUICK_OPTIONS = ["Sin arroz", "Agua en vez de jugo", "Con aromática", "Solo bandeja", "Con sopa"];
 
   // Las comidas rápidas (categoría "Rápidas") no llevan sopa: la nota automática "Sin sopa" solo se
   // agrega si el pedido tiene algún plato que no sea de comida rápida
@@ -59,10 +63,19 @@ export default function MeseroTablePage() {
   useEffect(() => {
     const loadAll = async () => {
       try {
-        const [menuRes, specialsRes] = await Promise.all([
+        const [menuRes, specialsRes, mealsRes] = await Promise.all([
           fetch("/api/menu/full"),
           fetch("/api/daily-specials"),
+          fetch("/api/daily-meals"),
         ]);
+        let hasMeals = false;
+        if (mealsRes.ok) {
+          const list: DailyMeal[] = await mealsRes.json();
+          const available = Array.isArray(list) ? list.filter((m) => m.available) : [];
+          setMeals(available);
+          hasMeals = available.length > 0;
+          if (hasMeals) setSelectedCategory("almuerzo");
+        }
 
         if (menuRes.ok) {
           const categories = await menuRes.json();
@@ -85,8 +98,8 @@ export default function MeseroTablePage() {
           const specials: DailySpecial[] = await specialsRes.json();
           const available = specials.filter((s) => s.available);
           setDailySpecials(available);
-          // Si no hay especiales, abrir en "Todos"
-          if (available.length === 0) setSelectedCategory("all");
+          // Si no hay almuerzo ni especiales, abrir en "Todos"
+          if (available.length === 0 && !hasMeals) setSelectedCategory("all");
         }
       } catch (e) {
         console.error(e);
@@ -102,6 +115,15 @@ export default function MeseroTablePage() {
       const existing = prev.find((i) => i.id === item.id);
       if (existing) return prev.map((i) => i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i);
       return [...prev, { ...item, quantity: 1 }];
+    });
+  };
+
+  // Almuerzo armado: cada combinación (con su "Sin sopa", su proteína…) es una línea del pedido
+  const addMeal = (meal: BuiltMeal, quantity: number) => {
+    setOrderItems((prev) => {
+      const existing = prev.find((i) => i.id === meal.id);
+      if (existing) return prev.map((i) => (i.id === meal.id ? { ...i, quantity: i.quantity + quantity } : i));
+      return [...prev, { ...meal, quantity }];
     });
   };
 
@@ -135,12 +157,13 @@ export default function MeseroTablePage() {
         headers: { "Content-Type": "application/json", ...(session.token ? { "X-Waiter-Token": session.token } : {}) },
         body: JSON.stringify({
           tableId,
-          items: orderItems,
+          items: orderItems.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity })),
           total,
           timestamp: new Date().toISOString(),
           customerNotes: [
             ...quickOptions,
-            ...(orderItems.some((i) => !isFastFood(i)) && !quickOptions.includes("Con sopa") ? ["Sin sopa"] : []),
+            // El almuerzo armado ya dice si lleva sopa o no: la nota automática es solo para los demás platos
+            ...(orderItems.some((i) => !isFastFood(i) && !i.id.startsWith("meal:")) && !quickOptions.includes("Con sopa") ? ["Sin sopa"] : []),
             ...(notes.trim() ? [notes.trim()] : []),
           ].join(" · ") || null,
         }),
@@ -171,6 +194,7 @@ export default function MeseroTablePage() {
 
   const menuCategories = [...new Set(menuItems.map((i) => i.category))];
   const categories = [
+    ...(meals.length > 0 ? ["almuerzo"] : []),
     ...(dailySpecials.length > 0 ? ["especiales"] : []),
     "all",
     ...menuCategories,
@@ -245,14 +269,15 @@ export default function MeseroTablePage() {
               onClick={() => setSelectedCategory(cat)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full whitespace-nowrap text-sm font-medium transition-all ${
                 selectedCategory === cat
-                  ? cat === "especiales"
+                  ? cat === "especiales" || cat === "almuerzo"
                     ? "bg-yellow-400 text-gray-950"
                     : "bg-primary-500 text-white"
                   : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300"
               }`}
             >
               {cat === "especiales" && <Star className="w-3 h-3" />}
-              {cat === "especiales" ? "Especiales" : cat === "all" ? "Todos" : cat}
+              {cat === "almuerzo" && <UtensilsCrossed className="w-3 h-3" />}
+              {cat === "almuerzo" ? (meals.length === 1 ? meals[0].name : "Almuerzo de hoy") : cat === "especiales" ? "Especiales" : cat === "all" ? "Todos" : cat}
             </button>
           ))}
         </div>
@@ -260,6 +285,13 @@ export default function MeseroTablePage() {
 
       {/* Lista de platos */}
       <div className="max-w-4xl mx-auto w-full px-4 py-4 flex-1">
+        {selectedCategory === "almuerzo" ? (
+          <div className="space-y-6">
+            {meals.map((meal) => (
+              <MealBuilder key={meal.id} meal={meal} onAddToTable={addMeal} />
+            ))}
+          </div>
+        ) : (
         <div className="space-y-2">
           {visibleItems.map((item) => {
             const qty = getQty(item.id);
@@ -345,6 +377,7 @@ export default function MeseroTablePage() {
             );
           })}
         </div>
+        )}
       </div>
 
       {/* Panel inferior — resumen y enviar */}
@@ -359,7 +392,13 @@ export default function MeseroTablePage() {
                     <span className="bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs font-bold px-1.5 py-0.5 rounded">
                       ×{item.quantity}
                     </span>
-                    {item.name}
+                    <span>
+                      {item.name}
+                      {/* Almuerzo armado: lo elegido ("Sin sopa · Proteína: Chuleta de cerdo") */}
+                      {item.id.startsWith("meal:") && item.description && (
+                        <span className="block text-xs text-gray-500 dark:text-gray-400">{item.description}</span>
+                      )}
+                    </span>
                   </span>
                   <button onClick={() => removeItem(item.id)} className="text-gray-400 hover:text-red-500 transition-colors ml-2">
                     <X className="w-4 h-4" />
