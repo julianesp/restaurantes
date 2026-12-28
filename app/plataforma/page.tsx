@@ -25,11 +25,14 @@ import FoodSlider from "@/components/FoodSlider";
 import BrasayaLogo from "@/components/BrasayaLogo";
 import { tenantUrl } from "@/lib/tenant-host";
 import { MONTHLY_PRICE_LABEL } from "@/lib/billing";
+import { platformShareMetadata } from "@/lib/platform-share";
 
 export const metadata = {
   title: "Brasaya: tu restaurante, encendido en línea",
   description:
     "Menú digital, pedidos por QR, cocina conectada, domicilios, tiqueteras y estadísticas para restaurantes de toda Colombia. Prueba gratis 14 días.",
+  // Vista previa al compartir: en una página, openGraph reemplaza entero al del layout, así que va completo
+  ...platformShareMetadata,
 };
 
 // Fotos de ejemplo (las mismas del restaurante de prueba)

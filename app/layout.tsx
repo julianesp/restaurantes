@@ -19,6 +19,7 @@ import { brandingFor, themeCss } from "@/lib/branding";
 import { TenantProvider } from "@/context/TenantContext";
 import LogoIntro from "@/components/LogoIntro";
 import { LOGO_INTRO_COOKIE } from "@/lib/logo-intro";
+import { platformShareMetadata } from "@/lib/platform-share";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -56,6 +57,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description: "Menú digital, pedidos por QR y gestión para restaurantes.",
       icons,
       manifest: "/manifest.json",
+      ...platformShareMetadata,
     };
   }
 
