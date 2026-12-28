@@ -620,7 +620,7 @@ export default function AdminMenuPage() {
       {modalOpen && (
         <ModalPortal>
           <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="menu-item-form-title">
-            <div className="absolute inset-0 bg-black/50" onClick={resetForm} />
+            <div className="absolute inset-0 bg-black/40 backdrop-blur-md backdrop-saturate-150" onClick={resetForm} />
             <div className="relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-gray-800 sm:max-w-md sm:rounded-3xl">
               <span className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-stone-300 dark:bg-stone-600 sm:hidden" aria-hidden />
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
