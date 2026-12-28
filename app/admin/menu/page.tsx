@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import Swal from "sweetalert2";
 import ImageUploader from "@/components/admin/ImageUploader";
+import ModalPortal from "@/components/ModalPortal";
 
 interface MenuItem {
   id: string;
@@ -53,6 +54,19 @@ const iconMap: Record<string, any> = {
   Cake,
 };
 
+/** true desde el ancho "lg" (1024 px): allí el formulario va en la columna lateral; abajo, en un modal. */
+function useIsDesktop() {
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1024px)");
+    const update = () => setDesktop(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return desktop;
+}
+
 export default function AdminMenuPage() {
   const router = useRouter();
   const [categories, setCategories] = useState<Category[]>([]);
@@ -61,6 +75,28 @@ export default function AdminMenuPage() {
   const [loading, setLoading] = useState(true);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const isDesktop = useIsDesktop();
+  const formOpen = isCreating || !!editingItem;
+  const modalOpen = formOpen && !isDesktop;
+
+  // Con el modal abierto: la página de atrás no se desplaza y Escape lo cierra
+  useEffect(() => {
+    if (!modalOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setFormData({ name: "", description: "", price: "", image: "" });
+        setEditingItem(null);
+        setIsCreating(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [modalOpen]);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -367,6 +403,91 @@ export default function AdminMenuPage() {
     );
   }
 
+  const formBody = (
+    <>
+    <div className="flex justify-between items-center mb-6">
+      <h3 id="menu-item-form-title" className="text-lg font-bold text-gray-900 dark:text-white">
+        {editingItem ? "Editar Item" : "Nuevo Item"}
+      </h3>
+      <button
+        onClick={resetForm}
+        className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+      >
+        <X className="w-5 h-5" />
+      </button>
+    </div>
+
+    <div className="space-y-4">
+      <div>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          Nombre *
+        </label>
+        <input
+          type="text"
+          value={formData.name}
+          onChange={(e) =>
+            setFormData({ ...formData, name: e.target.value })
+          }
+          className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+          placeholder="Ej: Bandeja Paisa"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          Descripción
+        </label>
+        <textarea
+          value={formData.description}
+          onChange={(e) =>
+            setFormData({
+              ...formData,
+              description: e.target.value,
+            })
+          }
+          rows={3}
+          className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+          placeholder="Descripción del plato"
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          Precio *
+        </label>
+        <input
+          type="text"
+          value={formData.price}
+          onChange={handlePriceChange}
+          className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+          placeholder="Ej: $12.000"
+        />
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          Escribe solo números, el formato se aplicará automáticamente
+        </p>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          Foto del plato
+        </label>
+        <ImageUploader
+          value={formData.image}
+          onChange={(url) => setFormData({ ...formData, image: url })}
+        />
+      </div>
+
+      <button
+        onClick={editingItem ? handleUpdateItem : handleCreateItem}
+        className="w-full flex items-center justify-center gap-2 bg-primary-500 text-white px-4 py-3 rounded-lg hover:bg-primary-600 transition-colors font-semibold"
+      >
+        <Save className="w-5 h-5" />
+        {editingItem ? "Actualizar" : "Crear"}
+      </button>
+    </div>
+    </>
+  );
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       {/* Título de la página (la navegación y el usuario están en AdminNavbar) */}
@@ -387,9 +508,9 @@ export default function AdminMenuPage() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className={`grid gap-8 ${(isCreating || editingItem) ? "lg:grid-cols-4" : ""}`}>
+        <div className={`grid gap-8 ${formOpen && isDesktop ? "lg:grid-cols-4" : ""}`}>
           {/* Lista de items */}
-          <div className={(isCreating || editingItem) ? "lg:col-span-3" : ""}>
+          <div className={formOpen && isDesktop ? "lg:col-span-3" : ""}>
             {/* Categorías */}
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-4 mb-6">
               <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">
@@ -484,95 +605,31 @@ export default function AdminMenuPage() {
             </div>
           </div>
 
-          {/* Formulario */}
-          {(isCreating || editingItem) && (
+          {/* Formulario: columna lateral en computador; en celular y tablet, modal (ver abajo) */}
+          {formOpen && isDesktop && (
             <div className="lg:col-span-1">
-              <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 sticky top-6">
-                <div className="flex justify-between items-center mb-6">
-                  <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                    {editingItem ? "Editar Item" : "Nuevo Item"}
-                  </h3>
-                  <button
-                    onClick={resetForm}
-                    className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Nombre *
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.name}
-                      onChange={(e) =>
-                        setFormData({ ...formData, name: e.target.value })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                      placeholder="Ej: Bandeja Paisa"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Descripción
-                    </label>
-                    <textarea
-                      value={formData.description}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          description: e.target.value,
-                        })
-                      }
-                      rows={3}
-                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                      placeholder="Descripción del plato"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Precio *
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.price}
-                      onChange={handlePriceChange}
-                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                      placeholder="Ej: $12.000"
-                    />
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                      Escribe solo números, el formato se aplicará automáticamente
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                      Foto del plato
-                    </label>
-                    <ImageUploader
-                      value={formData.image}
-                      onChange={(url) => setFormData({ ...formData, image: url })}
-                    />
-                  </div>
-
-                  <button
-                    onClick={editingItem ? handleUpdateItem : handleCreateItem}
-                    className="w-full flex items-center justify-center gap-2 bg-primary-500 text-white px-4 py-3 rounded-lg hover:bg-primary-600 transition-colors font-semibold"
-                  >
-                    <Save className="w-5 h-5" />
-                    {editingItem ? "Actualizar" : "Crear"}
-                  </button>
-                </div>
+              <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 sticky top-20">
+                {formBody}
               </div>
             </div>
           )}
         </div>
       </div>
+
+      {/* Celular y tablet: el formulario en un modal con el mismo fondo del menú del panel */}
+      {modalOpen && (
+        <ModalPortal>
+          <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="menu-item-form-title">
+            <div className="absolute inset-0 bg-black/50" onClick={resetForm} />
+            <div className="relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-gray-800 sm:max-w-md sm:rounded-3xl">
+              <span className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-stone-300 dark:bg-stone-600 sm:hidden" aria-hidden />
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+                {formBody}
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
     </div>
   );
 }
