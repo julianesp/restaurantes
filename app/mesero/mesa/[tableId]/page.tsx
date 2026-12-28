@@ -2,7 +2,8 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { flyToCart } from "@/lib/fly-to-cart";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useTables } from "@/components/tables/useTables";
 import { Plus, Minus, Send, Star, ArrowLeft, ChefHat, X, CheckCircle, UtensilsCrossed } from "lucide-react";
 import { useWaiterSession } from "@/components/mesero/WaiterSession";
 import MealBuilder, { type BuiltMeal } from "@/components/meal/MealBuilder";
@@ -40,6 +41,10 @@ export default function MeseroTablePage() {
   const router = useRouter();
   const tableId = params.tableId as string;
   const { session, logout } = useWaiterSession();
+  // Mesa ocupada / libre desde aquí mismo (no todos los comensales escanean el QR)
+  const tableHeaders = useCallback((): Record<string, string> => (session.token ? { "X-Waiter-Token": session.token } : {}), [session.token]);
+  const { tables, toggle: toggleTable, reload: reloadTables } = useTables(tableHeaders);
+  const thisTable = tables?.find((t) => String(t.table_number) === String(tableId));
   const [sendError, setSendError] = useState("");
 
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
@@ -189,6 +194,7 @@ export default function MeseroTablePage() {
         return;
       }
       if (res.ok) {
+        reloadTables(); // el pedido deja la mesa ocupada
         setSent(true);
         setTimeout(() => {
           setOrderItems([]);
@@ -266,11 +272,29 @@ export default function MeseroTablePage() {
               <p className="text-xs text-gray-500 dark:text-gray-400">Tomar pedido</p>
             </div>
           </div>
-          {totalItems > 0 && (
-            <span className="bg-primary-500 text-white text-sm font-bold px-3 py-1 rounded-full">
-              {totalItems} ítem{totalItems !== 1 ? "s" : ""}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {thisTable && (
+              <button
+                type="button"
+                onClick={() => toggleTable(thisTable.table_number, !thisTable.occupied)}
+                aria-pressed={thisTable.occupied}
+                title={thisTable.occupied ? "Toca cuando se vayan para dejarla libre" : "Toca cuando lleguen los comensales"}
+                className={`flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-sm font-bold transition-colors ${
+                  thisTable.occupied
+                    ? "border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
+                    : "border-green-300 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950/40 dark:text-green-300"
+                }`}
+              >
+                <span className={`h-2.5 w-2.5 rounded-full ${thisTable.occupied ? "bg-red-500" : "bg-green-500"}`} aria-hidden />
+                {thisTable.occupied ? "Ocupada · liberar" : "Libre · ocupar"}
+              </button>
+            )}
+            {totalItems > 0 && (
+              <span className="bg-primary-500 text-white text-sm font-bold px-3 py-1 rounded-full">
+                {totalItems} ítem{totalItems !== 1 ? "s" : ""}
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Categorías */}

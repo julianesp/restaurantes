@@ -6,9 +6,13 @@
 let ctx: AudioContext | null = null;
 const listeners = new Set<(on: boolean) => void>();
 
+// Se avisa un momento después: si la franja "activar sonido" se ocultara en el mismo toque, la
+// página se correría y el toque caería en otro botón.
 const notify = () => {
-  const on = kitchenSoundReady();
-  listeners.forEach((fn) => fn(on));
+  setTimeout(() => {
+    const on = kitchenSoundReady();
+    listeners.forEach((fn) => fn(on));
+  }, 600);
 };
 
 export function kitchenSoundReady(): boolean {
