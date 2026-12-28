@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { adminCtx, isPlatformAdminEmail } from "@/lib/tenant";
 import { all, first, batch, newId, nowIso, isUniqueViolation, type Row } from "@/lib/db";
 import { isValidPin, isNoEmail, noEmailFor, PIN_RULE_TEXT } from "@/lib/waiter-pin";
+import { isRealPin } from "@/lib/waiter-email-code";
 import { hashPin } from "@/lib/waiter-session";
 
 // Equipo del restaurante: meseros y chefs. Cada persona entra con su PROPIO correo (miembro con rol
@@ -41,7 +42,7 @@ export async function GET() {
       "SELECT email, role, name, active, created_at FROM restaurant_members WHERE restaurant_id = ? AND role IN ('waiter', 'chef')",
       ctx.tenant.id
     ),
-    all<Row>("SELECT email, name, active, created_at FROM waiters WHERE restaurant_id = ?", ctx.tenant.id),
+    all<Row>("SELECT email, name, pin, active, created_at FROM waiters WHERE restaurant_id = ?", ctx.tenant.id),
   ]);
 
   const people = new Map<string, Person>();
@@ -56,7 +57,8 @@ export async function GET() {
     const email = norm(w.email);
     const person = people.get(email);
     if (person) {
-      person.pin = true;
+      // Quien entra con código al correo tiene fila en waiters, pero sin PIN de verdad
+      person.pin = isRealPin(w.pin);
       person.active = person.active && !!w.active;
     } else {
       // Mesero creado antes de los roles: solo entra con su PIN

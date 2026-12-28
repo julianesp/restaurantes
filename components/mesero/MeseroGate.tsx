@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useClerk } from "@clerk/nextjs";
-import { UtensilsCrossed, KeyRound, Loader2, MessageSquare, LayoutGrid } from "lucide-react";
+import { UtensilsCrossed, KeyRound, Loader2, MessageSquare, LayoutGrid, Mail, ArrowLeft } from "lucide-react";
 import { PIN_MIN_LENGTH, PIN_MAX_LENGTH } from "@/lib/waiter-pin";
 import { WAITER_SESSION_KEY as SESSION_KEY, WaiterSessionContext, type WaiterSession } from "@/components/mesero/WaiterSession";
 
@@ -19,6 +19,63 @@ export default function MeseroGate({ children, account }: { children: React.Reac
   const [loading, setLoading] = useState(false);
   const [session, setSession] = useState<WaiterSession | null>(account ? { name: account.name, token: "" } : null);
   const pathname = usePathname();
+  // Ingreso con código al correo (Resend): "pin" | "email" (pedir el código) | "code" (escribirlo)
+  const [mode, setMode] = useState<"pin" | "email" | "code">("pin");
+  const [emailCodeAvailable, setEmailCodeAvailable] = useState(false);
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (account) return;
+    fetch("/api/waiters/email-code").then((r) => (r.ok ? r.json() : null)).then((d) => setEmailCodeAvailable(!!d?.available)).catch(() => {});
+  }, [account]);
+
+  const startSession = (data: { waiter: { name: string }; token: string }) => {
+    const next: WaiterSession = { name: data.waiter.name, token: data.token };
+    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(next)); } catch {}
+    setSession(next);
+    setPin("");
+    setCode("");
+    setAuthed(true);
+  };
+
+  const requestCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/waiters/email-code", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.error || "No se pudo enviar el código"); return; }
+      setNotice(data.message || "Revisa tu correo.");
+      setMode("code");
+    } catch {
+      setError("Error de conexión. Intenta de nuevo.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verifyCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/waiters/verify", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, code }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.error || "Código incorrecto"); return; }
+      startSession(data);
+    } catch {
+      setError("Error de conexión. Intenta de nuevo.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (account) return;
@@ -55,11 +112,7 @@ export default function MeseroGate({ children, account }: { children: React.Reac
       });
       const data = await res.json();
       if (!res.ok) { setError(data.error || "PIN incorrecto"); return; }
-      const next: WaiterSession = { name: data.waiter.name, token: data.token };
-      try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(next)); } catch {}
-      setSession(next);
-      setPin("");
-      setAuthed(true);
+      startSession(data);
     } catch {
       setError("Error de conexión. Intenta de nuevo.");
     } finally {
@@ -84,9 +137,51 @@ export default function MeseroGate({ children, account }: { children: React.Reac
             <UtensilsCrossed className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Panel del Mesero</h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Ingresa tu PIN para continuar</p>
+          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">
+            {mode === "pin" ? "Ingresa tu PIN para continuar" : mode === "email" ? "Te enviamos un código a tu correo" : "Escribe el código que te llegó"}
+          </p>
         </div>
 
+        {mode !== "pin" ? (
+          <div>
+            {mode === "email" ? (
+              <form onSubmit={requestCode} className="space-y-3">
+                <label htmlFor="waiter-email" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Tu correo (el que registró el restaurante)</label>
+                <input id="waiter-email" type="email" required autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                  className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                  placeholder="tucorreo@gmail.com" />
+                {error && <p className="text-red-500 text-sm text-center">{error}</p>}
+                <button type="submit" disabled={!email || loading}
+                  className="w-full flex items-center justify-center gap-2 bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white py-3 rounded-xl font-bold transition-all">
+                  {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Mail className="w-5 h-5" />}
+                  {loading ? "Enviando..." : "Enviarme el código"}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={verifyCode} className="space-y-3">
+                <p className="text-sm text-gray-600 dark:text-gray-300 text-center">{notice}</p>
+                <label htmlFor="waiter-code" className="sr-only">Código de 6 dígitos</label>
+                <input id="waiter-code" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                  className="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-center font-mono text-2xl tracking-[0.5em] text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                  placeholder="000000" />
+                {error && <p className="text-red-500 text-sm text-center">{error}</p>}
+                <button type="submit" disabled={code.length !== 6 || loading}
+                  className="w-full flex items-center justify-center gap-2 bg-primary-500 hover:bg-primary-600 disabled:opacity-50 text-white py-3 rounded-xl font-bold transition-all">
+                  {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <KeyRound className="w-5 h-5" />}
+                  {loading ? "Verificando..." : "Entrar"}
+                </button>
+                <button type="button" onClick={() => { setMode("email"); setCode(""); setError(""); }} className="w-full text-sm text-primary-600 hover:underline">
+                  No me llegó: pedir otro código
+                </button>
+              </form>
+            )}
+            <button type="button" onClick={() => { setMode("pin"); setError(""); }} className="mt-5 flex w-full items-center justify-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400">
+              <ArrowLeft className="h-4 w-4" /> Entrar con PIN
+            </button>
+          </div>
+        ) : (
+        <>
         <form onSubmit={handlePin}>
           {/* Indicador de dígitos: los PIN nuevos tienen 6-8 (lib/waiter-pin.ts); crece al escribir */}
           <div className="flex justify-center gap-3 mb-6">
@@ -130,10 +225,18 @@ export default function MeseroGate({ children, account }: { children: React.Reac
         {/* Sin PIN: el dueño registró su correo en el equipo */}
         <p className="mt-5 text-center text-sm text-gray-500 dark:text-gray-400">
           ¿Tu dueño registró tu correo?{" "}
-          <a href="/sign-in?redirect_url=/mesero" className="font-semibold text-primary-600 hover:underline">
-            Entrar con mi correo
-          </a>
+          {emailCodeAvailable ? (
+            <button type="button" onClick={() => { setMode("email"); setError(""); }} className="font-semibold text-primary-600 hover:underline">
+              Recibir un código en mi correo
+            </button>
+          ) : (
+            <a href="/sign-in?redirect_url=/mesero" className="font-semibold text-primary-600 hover:underline">
+              Entrar con mi correo
+            </a>
+          )}
         </p>
+        </>
+        )}
       </div>
     </div>
   );

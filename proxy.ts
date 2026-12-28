@@ -42,7 +42,8 @@ const isPublicRoute = createRouteMatcher([
   "/pedido(.*)", // Pedido con fotos que el restaurante abre desde el WhatsApp del pedido
   "/api/permanent-dishes(.*)", // Platos permanentes (lectura pública para el modal)
   "/mesero(.*)", // Panel del mesero (protegido por PIN propio)
-  "/api/waiters/verify", // Verificación de PIN de mesero
+  "/api/waiters/verify", // Verificación de PIN de mesero (o del código que le llegó al correo)
+  "/api/waiters/email-code", // Pedir el código de ingreso por correo (Resend), con límite de envíos
   "/api/tables", // Mesas libres/ocupadas: lectura pública (reservas); cambios con adminCtx/staffCtx en la ruta (el mesero con PIN no tiene sesión de Clerk)
   "/api/kitchen-chat", // Chat de cocina: lo autoriza staffCtx() (sesión de mesero o miembro del panel)
   "/register", // Redirige a /registro (error de escritura frecuente)

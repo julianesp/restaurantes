@@ -36,6 +36,8 @@ export default defineConfig({
       TELEGRAM_CHAT_ID: bindings.secret(),
       // Copia de las tiqueteras en Google Drive (lib/google-drive.ts; el ID del cliente no es secreto)
       GOOGLE_CLIENT_SECRET: bindings.secret(),
+      // Correos con Resend (código de ingreso de los meseros, lib/resend.ts). Sin él, esa opción no aparece
+      RESEND_API_KEY: bindings.secret(),
     },
     triggers: [
       // Lunes 05:00 UTC: publica el plato ganador de la semana anterior de cada restaurante

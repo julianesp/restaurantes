@@ -21,6 +21,7 @@ const PUBLIC_WRITES: Record<string, string> = {
   "app/api/suggestions POST": "buzón público de sugerencias; límite de envíos",
   "app/api/waiters/verify POST": "PIN del mesero, con límite de intentos (lib/rate-limit.ts)",
   "app/api/waiters/verify DELETE": "solo cierra la sesión del token que se envía",
+  "app/api/waiters/email-code POST": "envía un código al correo de un mesero registrado (Resend); 5 por IP cada 15 min, respuesta igual exista o no",
   "app/api/epayco/create-payment POST": "pago del cliente con la cuenta ePayco del restaurante; el monto lo calcula el servidor (lib/order-pricing.ts); límite de envíos",
   "app/api/platform/restaurants POST": "registro de restaurante: exige currentUser() de Clerk",
   "app/api/platform/visit POST": "visita anónima a la landing: sin datos personales, límite de 30/h por IP",
