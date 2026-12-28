@@ -7,7 +7,7 @@ export type StatisticsType = 'items' | 'top' | 'summary';
 export interface ItemStatistic {
   item_id: string;
   item_name: string;
-  item_description: string;
+  item_description: string | null;
   item_price: number;
   order_count: number;
   total_quantity_sold: number;
@@ -15,16 +15,20 @@ export interface ItemStatistic {
   first_ordered_at: string;
   last_ordered_at: string;
   avg_quantity_per_order: number;
+  /** Unidades vendidas a domicilio o para recoger (el resto, en mesa) */
+  delivery_quantity: number;
 }
 
 export interface TopItem {
   item_id: string;
   item_name: string;
-  item_description: string;
+  item_description: string | null;
   item_price: number;
   order_count: number;
   total_quantity_sold: number;
   total_revenue: number;
+  /** Unidades vendidas a domicilio o para recoger */
+  delivery_quantity: number;
   rank_position: number;
 }
 
@@ -36,6 +40,8 @@ export interface SalesSummary {
   avg_order_value: number;
   most_popular_item: string;
   most_popular_item_quantity: number;
+  /** Pedidos a domicilio o para recoger incluidos en total_orders */
+  delivery_orders: number;
 }
 
 export interface StatisticsResponse<T> {

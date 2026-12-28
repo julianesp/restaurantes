@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { RefreshCw, ChefHat, Clock, CheckCircle, XCircle, UtensilsCrossed } from "lucide-react";
+import { RefreshCw, ChefHat, Clock, CheckCircle, XCircle, UtensilsCrossed, Bike, ShoppingBag } from "lucide-react";
 
-// Tablero de pedidos de mesa en curso, agrupados por mesa. Lo usan el panel (/admin/qr-mesas) y la
-// cocina (/cocina). Las mesas salen de los propios pedidos: un pedido de cualquier mesa aparece.
+// Tablero de pedidos en curso: domicilios / para recoger (/api/orders/delivery) y pedidos de mesa
+// agrupados por mesa. Lo usan el panel (/admin/qr-mesas) y la cocina (/cocina). Las mesas salen de
+// los propios pedidos: un pedido de cualquier mesa aparece.
 
 interface OrderItem {
   id: string;
@@ -26,6 +27,18 @@ export interface BoardOrder {
   items: OrderItem[];
 }
 
+/** Domicilio o para recoger en curso (sin teléfono ni dirección cuando lo pide la cocina). */
+export interface BoardDelivery {
+  id: string;
+  order_number: string;
+  service: "domicilio" | "recoger";
+  customer_name: string;
+  notes: string | null;
+  status: "pending" | "preparing" | "sent" | "delivered" | "cancelled";
+  created_at: string;
+  items: Array<{ id: string; name: string; quantity: number; details?: string[] }>;
+}
+
 const POLL_MS = 10_000;
 
 export const statusConfig = {
@@ -36,6 +49,25 @@ export const statusConfig = {
   cancelled: { label: "Cancelado", color: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300", icon: XCircle },
 };
 
+/** Estado de un domicilio con las mismas pastillas de color que los pedidos de mesa. */
+function deliveryStatusConfig(d: BoardDelivery) {
+  if (d.status === "sent") return { ...statusConfig.ready, label: d.service === "recoger" ? "Listo para recoger" : "En camino" };
+  if (d.status === "pending") return { ...statusConfig.pending, label: "Nuevo" };
+  return statusConfig[d.status];
+}
+
+/** Siguiente paso que la cocina le da a un domicilio. */
+function deliveryAction(d: BoardDelivery) {
+  if (d.status === "pending") return { to: "preparing", label: "Preparando", cls: "bg-blue-500 hover:bg-blue-600" };
+  if (d.status === "preparing") {
+    return d.service === "recoger"
+      ? { to: "sent", label: "Listo para recoger", cls: "bg-green-500 hover:bg-green-600" }
+      : { to: "sent", label: "Salió a domicilio", cls: "bg-green-500 hover:bg-green-600" };
+  }
+  if (d.status === "sent" && d.service === "recoger") return { to: "delivered", label: "Ya lo recogieron", cls: "bg-gray-500 hover:bg-gray-600" };
+  return null;
+}
+
 const formatTime = (iso: string) => new Date(iso).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" });
 
 /** Mesas en orden numérico cuando lo son ("2" antes que "10"). */
@@ -43,6 +75,7 @@ const byTable = (a: string, b: string) => a.localeCompare(b, "es", { numeric: tr
 
 export default function OrdersBoard() {
   const [orders, setOrders] = useState<BoardOrder[]>([]);
+  const [deliveries, setDeliveries] = useState<BoardDelivery[]>([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -90,25 +123,32 @@ export default function OrdersBoard() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/orders/table?active=1");
+      const [res, deliveryRes] = await Promise.all([
+        fetch("/api/orders/table?active=1"),
+        fetch("/api/orders/delivery?active=1").catch(() => null),
+      ]);
       if (!res.ok) {
         setError(res.status === 401 || res.status === 403 ? "No tienes acceso a los pedidos de este restaurante." : "No se pudieron cargar los pedidos.");
         return;
       }
       const active: BoardOrder[] = await res.json();
-      setError("");
+      // Si fallan solo los domicilios se mantienen los de la carga anterior
+      const activeDeliveries: BoardDelivery[] | null = deliveryRes?.ok ? await deliveryRes.json() : null;
+      setError(deliveryRes?.ok ? "" : "No se pudieron cargar los domicilios: se reintentará solo.");
 
-      // Pedidos nuevos desde la última carga (no en la primera)
+      // Pedidos nuevos desde la última carga (no en la primera). Los domicilios llevan "d:" delante.
+      const ids = [...active.map((o) => o.id), ...(activeDeliveries ?? []).map((d) => `d:${d.id}`)];
       if (known.current) {
-        const added = active.filter((o) => !known.current!.has(o.id)).map((o) => o.id);
+        const added = ids.filter((id) => !known.current!.has(id));
         if (added.length > 0) {
           if (soundRef.current) beep();
           setFresh((prev) => new Set([...prev, ...added]));
           setTimeout(() => setFresh((prev) => new Set([...prev].filter((id) => !added.includes(id)))), 15_000);
         }
       }
-      known.current = new Set([...(known.current ?? []), ...active.map((o) => o.id)]);
+      known.current = new Set([...(known.current ?? []), ...ids]);
       setOrders(active);
+      if (activeDeliveries) setDeliveries(activeDeliveries);
     } catch {
       setError("Sin conexión: se reintentará solo.");
     } finally {
@@ -144,7 +184,32 @@ export default function OrdersBoard() {
     }
   };
 
+  const changeDeliveryStatus = async (id: string, status: string) => {
+    setUpdating(`d:${id}`);
+    setError("");
+    try {
+      const res = await fetch("/api/orders/delivery", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || "No se pudo cambiar el estado del domicilio.");
+        return;
+      }
+      await load();
+    } catch {
+      setError("Sin conexión: el estado no se cambió. Inténtalo de nuevo.");
+    } finally {
+      setUpdating(null);
+    }
+  };
+
   const tables = [...new Set(orders.map((o) => o.table_id))].sort(byTable);
+  // Lo más viejo primero
+  const deliveryQueue = [...deliveries].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const total = orders.length + deliveries.length;
   const action = (order: BoardOrder) =>
     order.status === "pending" ? { to: "preparing", label: "Preparando", cls: "bg-blue-500 hover:bg-blue-600" }
     : order.status === "preparing" ? { to: "ready", label: "Listo para servir", cls: "bg-green-500 hover:bg-green-600" }
@@ -155,7 +220,8 @@ export default function OrdersBoard() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
         <p className="text-sm text-gray-500 dark:text-gray-400">
-          {orders.length} pedido{orders.length !== 1 ? "s" : ""} en curso · se actualiza solo cada {POLL_MS / 1000} s
+          {total} pedido{total !== 1 ? "s" : ""} en curso
+          {deliveries.length > 0 && ` (${deliveries.length} a domicilio o para recoger)`} · se actualiza solo cada {POLL_MS / 1000} s
         </p>
         <div className="flex items-center gap-2">
           <button
@@ -191,12 +257,94 @@ export default function OrdersBoard() {
         </div>
       )}
 
-      {!loading && tables.length === 0 && !error && (
+      {!loading && total === 0 && !error && (
         <div className="text-center py-20 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
           <UtensilsCrossed className="w-16 h-16 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
           <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">No hay pedidos activos</h3>
-          <p className="text-gray-500 dark:text-gray-400">Cuando lleguen pedidos de las mesas aparecerán aquí</p>
+          <p className="text-gray-500 dark:text-gray-400">Cuando lleguen pedidos de las mesas, a domicilio o para recoger aparecerán aquí</p>
         </div>
+      )}
+
+      {!loading && deliveryQueue.length > 0 && (
+        <section className="mb-8" aria-labelledby="board-deliveries">
+          <h2 id="board-deliveries" className="mb-3 flex items-center gap-2 text-lg font-bold text-gray-900 dark:text-white">
+            <Bike className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+            Domicilios y para recoger
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {deliveryQueue.map((d) => {
+              const sc = deliveryStatusConfig(d);
+              const StatusIcon = sc.icon;
+              const next = deliveryAction(d);
+              const ServiceIcon = d.service === "recoger" ? ShoppingBag : Bike;
+              return (
+                <article key={d.id} className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg border-2 border-primary-300 dark:border-primary-700 overflow-hidden">
+                  <header className="bg-primary-900/85 text-white px-5 py-3 flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 font-bold">
+                      <ServiceIcon className="w-5 h-5" />
+                      {d.service === "recoger" ? "Para recoger" : "Domicilio"}
+                    </span>
+                    <span className="font-mono text-sm bg-white/20 px-2 py-0.5 rounded-full">{d.order_number}</span>
+                  </header>
+                  <div className="p-4">
+                    <div className="flex items-center justify-between mb-3 gap-2">
+                      <div className="min-w-0 text-sm">
+                        <span className="text-xs font-mono text-gray-400 dark:text-gray-500">{formatTime(d.created_at)}</span>
+                        <span className="ml-2 font-medium text-gray-700 dark:text-gray-200">{d.customer_name}</span>
+                        {fresh.has(`d:${d.id}`) && (
+                          <span className="ml-2 rounded-full bg-primary-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">Nuevo</span>
+                        )}
+                      </div>
+                      <span className={`flex shrink-0 items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full ${sc.color}`}>
+                        <StatusIcon className="w-3 h-3" />
+                        {sc.label}
+                      </span>
+                    </div>
+
+                    <ul className="space-y-1 mb-3">
+                      {d.items.map((item, i) => (
+                        <li key={`${item.id}-${i}`} className="text-sm">
+                          <span className="text-gray-800 dark:text-gray-200 font-medium">
+                            <span className="bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs font-bold px-1.5 py-0.5 rounded mr-1.5">
+                              ×{item.quantity}
+                            </span>
+                            {item.name}
+                          </span>
+                          {item.details?.map((detail) => (
+                            <p key={detail} className="pl-8 text-xs text-gray-500 dark:text-gray-400">{detail}</p>
+                          ))}
+                        </li>
+                      ))}
+                    </ul>
+
+                    {d.notes && (
+                      <p className="text-xs text-yellow-800 dark:text-yellow-300 bg-yellow-50 dark:bg-yellow-900/20 rounded px-2 py-1 mb-3">
+                        Nota: {d.notes}
+                      </p>
+                    )}
+
+                    {next && (
+                      <button
+                        onClick={() => changeDeliveryStatus(d.id, next.to)}
+                        disabled={updating === `d:${d.id}`}
+                        className={`w-full text-xs font-semibold text-white py-1.5 rounded-lg transition-colors disabled:opacity-60 ${next.cls}`}
+                      >
+                        {updating === `d:${d.id}` ? "..." : next.label}
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {!loading && tables.length > 0 && deliveryQueue.length > 0 && (
+        <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-gray-900 dark:text-white">
+          <UtensilsCrossed className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+          Mesas
+        </h2>
       )}
 
       {!loading && (

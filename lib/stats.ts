@@ -1,6 +1,7 @@
 import { all, first, type Row } from "@/lib/db";
 
-// Estadísticas de ventas por restaurante (sustituyen a las funciones SQL de Postgres).
+// Estadísticas de ventas por restaurante (sustituyen a las funciones SQL de Postgres): pedidos de
+// mesa más domicilios / para recoger (soldItems).
 // Zona horaria fija de Colombia (UTC-5, sin horario de verano).
 const TZ_OFFSET_HOURS = -5;
 const LOCAL = (col: string) => `datetime(${col}, '${TZ_OFFSET_HOURS} hours')`;
@@ -23,23 +24,53 @@ export function periodStart(filter: TimeFilter, now = new Date()): string {
 
 const PRICE_AS_NUMBER = `CAST(REPLACE(REPLACE(REPLACE(toi.item_price, '$', ''), '.', ''), ',', '') AS REAL)`;
 
+/**
+ * Platos vendidos del restaurante entre dos instantes, de pedidos de mesa (table_order_items) y de
+ * domicilios / para recoger (delivery_orders.items, JSON). Sin cancelados. Una fila por plato y
+ * pedido: order_id, created_at, item_id, item_name, item_description, item_price (número),
+ * quantity, subtotal, channel ('mesa' | 'domicilio'). El envío de los domicilios no cuenta como
+ * venta de platos.
+ */
+export function soldItems(restaurantId: string, from: string, to?: string): { sql: string; params: string[] } {
+  const until = (col: string) => (to ? ` AND ${col} < ?` : "");
+  const range = to ? [restaurantId, from, to] : [restaurantId, from];
+  const sql = `(
+    SELECT toi.order_id AS order_id, o.created_at AS created_at, toi.item_id AS item_id,
+           toi.item_name AS item_name, NULLIF(toi.item_description, '') AS item_description,
+           ${PRICE_AS_NUMBER} AS item_price, toi.quantity AS quantity, toi.subtotal AS subtotal,
+           'mesa' AS channel
+    FROM table_order_items toi
+    JOIN table_orders o ON o.id = toi.order_id
+    WHERE o.restaurant_id = ? AND o.status != 'cancelled' AND o.created_at >= ?${until("o.created_at")}
+    UNION ALL
+    SELECT d.id, d.created_at, CAST(json_extract(j.value, '$.id') AS TEXT),
+           json_extract(j.value, '$.name'), NULL,
+           CAST(json_extract(j.value, '$.unitPrice') AS REAL),
+           CAST(json_extract(j.value, '$.quantity') AS INTEGER),
+           CAST(json_extract(j.value, '$.unitPrice') AS REAL) * CAST(json_extract(j.value, '$.quantity') AS INTEGER),
+           'domicilio'
+    FROM delivery_orders d, json_each(CASE WHEN json_valid(d.items) THEN d.items ELSE '[]' END) j
+    WHERE d.restaurant_id = ? AND d.status != 'cancelled' AND d.created_at >= ?${until("d.created_at")}
+  )`;
+  return { sql, params: [...range, ...range] };
+}
+
 export async function itemStatistics(restaurantId: string, filter: TimeFilter): Promise<Row[]> {
+  const sold = soldItems(restaurantId, periodStart(filter));
+  // Sin la descripción en el GROUP BY: los domicilios no la guardan y el mismo plato quedaría partido
   return all(
-    `SELECT toi.item_id, toi.item_name, toi.item_description,
-            ${PRICE_AS_NUMBER} AS item_price,
-            COUNT(toi.id) AS order_count,
-            SUM(toi.quantity) AS total_quantity_sold,
-            SUM(toi.subtotal) AS total_revenue,
-            MIN(o.created_at) AS first_ordered_at,
-            MAX(o.created_at) AS last_ordered_at,
-            ROUND(AVG(toi.quantity), 2) AS avg_quantity_per_order
-     FROM table_order_items toi
-     JOIN table_orders o ON o.id = toi.order_id
-     WHERE o.restaurant_id = ? AND o.status != 'cancelled' AND o.created_at >= ?
-     GROUP BY toi.item_id, toi.item_name, toi.item_description, toi.item_price
+    `SELECT s.item_id, s.item_name, MAX(s.item_description) AS item_description, s.item_price,
+            COUNT(DISTINCT s.order_id) AS order_count,
+            SUM(s.quantity) AS total_quantity_sold,
+            SUM(s.subtotal) AS total_revenue,
+            MIN(s.created_at) AS first_ordered_at,
+            MAX(s.created_at) AS last_ordered_at,
+            ROUND(AVG(s.quantity), 2) AS avg_quantity_per_order,
+            SUM(CASE WHEN s.channel = 'domicilio' THEN s.quantity ELSE 0 END) AS delivery_quantity
+     FROM ${sold.sql} s
+     GROUP BY s.item_id, s.item_name, s.item_price
      ORDER BY total_quantity_sold DESC`,
-    restaurantId,
-    periodStart(filter)
+    ...sold.params
   );
 }
 
@@ -53,20 +84,20 @@ export async function topItems(restaurantId: string, filter: TimeFilter, limit: 
     order_count: row.order_count,
     total_quantity_sold: row.total_quantity_sold,
     total_revenue: row.total_revenue,
+    delivery_quantity: row.delivery_quantity,
     rank_position: i + 1,
   }));
 }
 
 export async function salesSummary(restaurantId: string, filter: TimeFilter): Promise<Row[]> {
-  const totals = await first<{ total_orders: number; total_items_sold: number; total_revenue: number }>(
-    `SELECT COUNT(DISTINCT toi.order_id) AS total_orders,
-            COALESCE(SUM(toi.quantity), 0) AS total_items_sold,
-            COALESCE(SUM(toi.subtotal), 0) AS total_revenue
-     FROM table_order_items toi
-     JOIN table_orders o ON o.id = toi.order_id
-     WHERE o.restaurant_id = ? AND o.status != 'cancelled' AND o.created_at >= ?`,
-    restaurantId,
-    periodStart(filter)
+  const sold = soldItems(restaurantId, periodStart(filter));
+  const totals = await first<{ total_orders: number; total_items_sold: number; total_revenue: number; delivery_orders: number }>(
+    `SELECT COUNT(DISTINCT s.channel || ':' || s.order_id) AS total_orders,
+            COALESCE(SUM(s.quantity), 0) AS total_items_sold,
+            COALESCE(SUM(s.subtotal), 0) AS total_revenue,
+            COUNT(DISTINCT CASE WHEN s.channel = 'domicilio' THEN s.order_id END) AS delivery_orders
+     FROM ${sold.sql} s`,
+    ...sold.params
   );
   const items = await itemStatistics(restaurantId, filter);
   const top = items[0];
@@ -77,6 +108,7 @@ export async function salesSummary(restaurantId: string, filter: TimeFilter): Pr
     total_orders: orders,
     total_items_sold: totals?.total_items_sold ?? 0,
     total_revenue: revenue,
+    delivery_orders: totals?.delivery_orders ?? 0,
     unique_items_count: items.length,
     avg_order_value: orders > 0 ? Math.round((revenue / orders) * 100) / 100 : 0,
     most_popular_item: top ? top.item_name : "N/A",
@@ -92,19 +124,17 @@ export async function weekWinner(restaurantId: string, from?: string, to?: strin
   const localDate = (iso: string) => new Date(new Date(iso).getTime() + TZ_OFFSET_HOURS * 3600_000).toISOString().slice(0, 10);
   const lastLocalDay = localDate(new Date(new Date(end).getTime() - 1).toISOString());
 
+  const sold = soldItems(restaurantId, start, end);
   const row = await first<Row>(
-    `SELECT toi.item_id, toi.item_name, toi.item_description,
-            ${PRICE_AS_NUMBER} AS item_price,
-            COUNT(DISTINCT toi.order_id) AS total_orders,
-            SUM(toi.quantity) AS total_quantity_sold,
-            SUM(toi.subtotal) AS total_revenue
-     FROM table_order_items toi
-     JOIN table_orders o ON o.id = toi.order_id
-     WHERE o.restaurant_id = ? AND o.status != 'cancelled' AND o.created_at >= ? AND o.created_at < ?
-     GROUP BY toi.item_id, toi.item_name, toi.item_description, toi.item_price
+    `SELECT s.item_id, s.item_name, MAX(s.item_description) AS item_description, s.item_price,
+            COUNT(DISTINCT s.order_id) AS total_orders,
+            SUM(s.quantity) AS total_quantity_sold,
+            SUM(s.subtotal) AS total_revenue
+     FROM ${sold.sql} s
+     GROUP BY s.item_id, s.item_name, s.item_price
      ORDER BY total_quantity_sold DESC, total_revenue DESC
      LIMIT 1`,
-    restaurantId, start, end
+    ...sold.params
   );
   return row ? [{ ...row, week_start: localDate(start), week_end: lastLocalDay }] : [];
 }
@@ -124,27 +154,23 @@ const priorityFor = (freq: number) => (freq >= 0.8 ? 1 : freq >= 0.6 ? 2 : freq 
 export async function predictiveDishes(restaurantId: string, days: number, minFrequency: number): Promise<Row[]> {
   const since = new Date(Date.now() - days * 24 * 3600_000).toISOString();
 
+  const sold = soldItems(restaurantId, since);
   const perDay = await all<Row>(
-    `SELECT toi.item_id, toi.item_name, toi.item_description,
-            ${PRICE_AS_NUMBER} AS item_price,
-            date(${LOCAL("o.created_at")}) AS day,
-            COUNT(DISTINCT o.id) AS orders,
-            SUM(toi.quantity) AS qty
-     FROM table_order_items toi
-     JOIN table_orders o ON o.id = toi.order_id
-     WHERE o.restaurant_id = ? AND o.status != 'cancelled' AND o.created_at >= ?
-     GROUP BY toi.item_id, toi.item_name, toi.item_description, toi.item_price, day`,
-    restaurantId, since
+    `SELECT s.item_id, s.item_name, MAX(s.item_description) AS item_description, s.item_price,
+            date(${LOCAL("s.created_at")}) AS day,
+            COUNT(DISTINCT s.order_id) AS orders,
+            SUM(s.quantity) AS qty
+     FROM ${sold.sql} s
+     GROUP BY s.item_id, s.item_name, s.item_price, day`,
+    ...sold.params
   );
   const perHour = await all<Row>(
-    `SELECT toi.item_id,
-            CAST(strftime('%H', ${LOCAL("o.created_at")}) AS INTEGER) AS hour,
-            SUM(toi.quantity) AS qty
-     FROM table_order_items toi
-     JOIN table_orders o ON o.id = toi.order_id
-     WHERE o.restaurant_id = ? AND o.status != 'cancelled' AND o.created_at >= ?
-     GROUP BY toi.item_id, hour`,
-    restaurantId, since
+    `SELECT s.item_id,
+            CAST(strftime('%H', ${LOCAL("s.created_at")}) AS INTEGER) AS hour,
+            SUM(s.quantity) AS qty
+     FROM ${sold.sql} s
+     GROUP BY s.item_id, hour`,
+    ...sold.params
   );
 
   const hoursByItem = new Map<string, Map<number, number>>();
@@ -201,25 +227,22 @@ export async function predictiveDishes(restaurantId: string, days: number, minFr
 /** Pedidos agrupados por hora del día, con el plato más pedido de cada hora. */
 export async function hourlyPatterns(restaurantId: string, filter: TimeFilter): Promise<Row[]> {
   const since = periodStart(filter);
+  const sold = soldItems(restaurantId, since);
   const hourly = await all<Row>(
-    `SELECT CAST(strftime('%H', ${LOCAL("o.created_at")}) AS INTEGER) AS hour_of_day,
-            COUNT(DISTINCT o.id) AS total_orders,
-            SUM(toi.quantity) AS total_items_sold,
-            SUM(toi.subtotal) AS revenue
-     FROM table_orders o
-     JOIN table_order_items toi ON toi.order_id = o.id
-     WHERE o.restaurant_id = ? AND o.status != 'cancelled' AND o.created_at >= ?
+    `SELECT CAST(strftime('%H', ${LOCAL("s.created_at")}) AS INTEGER) AS hour_of_day,
+            COUNT(DISTINCT s.channel || ':' || s.order_id) AS total_orders,
+            SUM(s.quantity) AS total_items_sold,
+            SUM(s.subtotal) AS revenue
+     FROM ${sold.sql} s
      GROUP BY hour_of_day ORDER BY hour_of_day`,
-    restaurantId, since
+    ...sold.params
   );
   const tops = await all<Row>(
-    `SELECT CAST(strftime('%H', ${LOCAL("o.created_at")}) AS INTEGER) AS hour_of_day,
-            toi.item_name, SUM(toi.quantity) AS qty
-     FROM table_orders o
-     JOIN table_order_items toi ON toi.order_id = o.id
-     WHERE o.restaurant_id = ? AND o.status != 'cancelled' AND o.created_at >= ?
-     GROUP BY hour_of_day, toi.item_name`,
-    restaurantId, since
+    `SELECT CAST(strftime('%H', ${LOCAL("s.created_at")}) AS INTEGER) AS hour_of_day,
+            s.item_name, SUM(s.quantity) AS qty
+     FROM ${sold.sql} s
+     GROUP BY hour_of_day, s.item_name`,
+    ...sold.params
   );
   const best = new Map<number, Row>();
   for (const t of tops) {

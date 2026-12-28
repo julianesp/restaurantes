@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
-import { adminCtx, publicCtx } from "@/lib/tenant";
+import { publicCtx } from "@/lib/tenant";
+import { staffCtx } from "@/lib/waiter-session";
 import { all, first, insert, nowIso } from "@/lib/db";
 import { limitRequest } from "@/lib/rate-limit";
 import { resolveDishes } from "@/lib/order-catalog";
 import { DELIVERY_FEE_COP, pricePayment } from "@/lib/order-pricing";
-import { deliveryOrderNumber, isDeliveryStatus, parseDeliveryOrder } from "@/lib/delivery-orders";
+import { deliveryOrderNumber, isDeliveryStatus, parseDeliveryOrder, type DeliveryStatus } from "@/lib/delivery-orders";
 
 export const dynamic = "force-dynamic";
+
+/** En curso para la cocina: nuevos, en preparación y los listos que el cliente aún no recoge. */
+const ACTIVE_SQL = "(status IN ('pending', 'preparing') OR (status = 'sent' AND service = 'recoger'))";
+/** Estados que puede poner la cocina. */
+const KITCHEN_STATUSES: DeliveryStatus[] = ["preparing", "sent", "delivered"];
 
 // POST (público): el cliente envía su pedido a domicilio / para recoger. Se guarda con los platos y
 // precios del menú (nunca los del navegador) y se devuelve lo guardado para armar el WhatsApp.
@@ -56,36 +62,54 @@ export async function POST(request: Request) {
   );
 }
 
-// GET (panel): pedidos del restaurante. ?status=pending|… filtra; ?days=N (por defecto 7, máx. 90).
+// GET (panel y cocina): pedidos del restaurante. ?status=pending|… filtra; ?days=N (por defecto 7,
+// máx. 90); ?active=1 = los que la cocina tiene en curso (nuevos, en preparación y los "listos para
+// recoger" que esperan al cliente). La cocina no recibe teléfono, dirección ni forma de pago.
 export async function GET(request: Request) {
-  const ctx = await adminCtx();
+  const ctx = await staffCtx(request);
   if (!ctx.ok) return ctx.res;
+  if (ctx.kind === "waiter") return NextResponse.json({ error: "Los domicilios los ven el panel y la cocina" }, { status: 403 });
+  const kitchen = ctx.kind === "chef";
   const params = new URL(request.url).searchParams;
   const status = params.get("status");
+  const active = kitchen || params.get("active") === "1";
   const days = Math.min(90, Math.max(1, Number(params.get("days")) || 7));
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
 
+  const filters: string[] = [];
+  const values: string[] = [];
+  if (isDeliveryStatus(status)) { filters.push("status = ?"); values.push(status); }
+  if (active) filters.push(ACTIVE_SQL);
+
   const rows = await all<Record<string, unknown>>(
     `SELECT * FROM delivery_orders WHERE restaurant_id = ? AND created_at >= ?
-     ${isDeliveryStatus(status) ? "AND status = ?" : ""} ORDER BY created_at DESC LIMIT 200`,
-    ctx.tenant.id, since, ...(isDeliveryStatus(status) ? [status] : [])
+     ${filters.map((f) => `AND ${f}`).join(" ")} ORDER BY created_at DESC LIMIT 200`,
+    ctx.tenant.id, since, ...values
   );
   return NextResponse.json(
     rows.map((r) => {
       let items: unknown = [];
       try { items = JSON.parse(String(r.items)); } catch { /* fila dañada: sin platos */ }
-      return { ...r, items };
+      const row: Record<string, unknown> = { ...r, items };
+      if (!kitchen) return row;
+      const { customer_phone: _p, address: _a, payment: _pay, ...forKitchen } = row;
+      return forKitchen;
     })
   );
 }
 
-// PATCH (panel): cambia el estado de un pedido { id, status }.
+// PATCH (panel y cocina): cambia el estado de un pedido { id, status }. La cocina solo lo avanza
+// (en preparación, enviado / listo para recoger, entregado); cancelar es del panel.
 export async function PATCH(request: Request) {
-  const ctx = await adminCtx();
+  const ctx = await staffCtx(request);
   if (!ctx.ok) return ctx.res;
+  if (ctx.kind === "waiter") return NextResponse.json({ error: "Los domicilios los manejan el panel y la cocina" }, { status: 403 });
   const { id, status } = (await request.json().catch(() => ({}))) as { id?: unknown; status?: unknown };
   if (typeof id !== "string" || !isDeliveryStatus(status)) {
     return NextResponse.json({ error: "Pedido o estado no válido" }, { status: 400 });
+  }
+  if (ctx.kind === "chef" && !KITCHEN_STATUSES.includes(status)) {
+    return NextResponse.json({ error: "La cocina no puede cancelar ni reabrir pedidos" }, { status: 403 });
   }
   const updated = await first(
     `UPDATE delivery_orders SET status = ?, updated_at = ? WHERE id = ? AND restaurant_id = ? RETURNING id, status`,

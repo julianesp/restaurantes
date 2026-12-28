@@ -209,7 +209,7 @@ export default function EstadisticasPage() {
               Estadísticas de Ventas
             </h1>
             <p className="text-slate-600 mt-2">
-              Análisis de platos más pedidos y métricas de ventas
+              Platos más pedidos y ventas: pedidos de mesa, a domicilio y para recoger (sin cancelados)
             </p>
           </div>
 
@@ -462,6 +462,9 @@ export default function EstadisticasPage() {
                             <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-green-800">
                               {item.total_quantity_sold}
                             </span>
+                            {item.delivery_quantity > 0 && (
+                              <p className="text-xs text-slate-500 mt-1">{item.delivery_quantity} a domicilio</p>
+                            )}
                           </td>
                           <td className="px-6 py-4 text-right font-semibold text-slate-800">
                             {formatCurrency(item.total_revenue)}

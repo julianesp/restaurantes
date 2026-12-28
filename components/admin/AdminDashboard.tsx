@@ -10,6 +10,8 @@ interface Summary {
   total_revenue: number;
   most_popular_item: string;
   most_popular_item_quantity: number;
+  /** Cuántos de los pedidos fueron a domicilio o para recoger */
+  delivery_orders?: number;
 }
 
 const cop = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
@@ -25,11 +27,13 @@ export default function AdminDashboard({ children, intro }: { children?: React.R
     Promise.all([
       fetch("/api/statistics?type=summary&timeFilter=today").then((r) => (r.ok ? r.json() : Promise.reject())),
       fetch("/api/orders/table?status=pending").then((r) => (r.ok ? r.json() : Promise.reject())),
+      // Domicilios y para recoger que nadie ha empezado (los de la última semana)
+      fetch("/api/orders/delivery?status=pending").then((r) => (r.ok ? r.json() : Promise.reject())),
     ])
-      .then(([stats, orders]) => {
+      .then(([stats, orders, deliveries]) => {
         if (cancelled) return;
         setSummary((stats.data?.[0] as Summary) ?? null);
-        setPending(Array.isArray(orders) ? orders.length : 0);
+        setPending((Array.isArray(orders) ? orders.length : 0) + (Array.isArray(deliveries) ? deliveries.length : 0));
       })
       .catch(() => !cancelled && setError(true));
     return () => {
@@ -41,8 +45,8 @@ export default function AdminDashboard({ children, intro }: { children?: React.R
   const value = (v: string | number | null | undefined) => (loading ? "…" : error || v == null ? "—" : v);
 
   const cards = [
-    { label: "Pedidos pendientes", value: value(pending), hint: "Por atender ahora", icon: ClipboardList, color: "text-primary-500" },
-    { label: "Pedidos de hoy", value: value(summary?.total_orders ?? 0), hint: "Sin contar cancelados", icon: ShoppingBag, color: "text-accent-500" },
+    { label: "Pedidos pendientes", value: value(pending), hint: "Mesas y domicilios por atender", icon: ClipboardList, color: "text-primary-500" },
+    { label: "Pedidos de hoy", value: value(summary?.total_orders ?? 0), hint: summary?.delivery_orders ? `${summary.delivery_orders} a domicilio o para recoger` : "Mesas y domicilios, sin cancelados", icon: ShoppingBag, color: "text-accent-500" },
     { label: "Ventas de hoy", value: value(summary ? cop.format(summary.total_revenue) : cop.format(0)), hint: "Total vendido", icon: DollarSign, color: "text-green-500" },
     {
       label: "Plato más vendido hoy",

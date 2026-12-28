@@ -31,6 +31,8 @@ const STAFF_ROUTES = [
   "app/api/kitchen-chat GET", "app/api/kitchen-chat POST",
   // Cocina y meseros: cada rol ve/cambia solo lo suyo dentro de la ruta (ver tests/team-roles.test.ts)
   "app/api/orders/table GET", "app/api/orders/table PATCH",
+  // Domicilios: panel y cocina; el mesero no entra y la cocina no ve teléfono, dirección ni pago
+  "app/api/orders/delivery GET", "app/api/orders/delivery PATCH",
 ];
 
 /** Rutas de la plataforma (todas, también GET): solo ADMIN_EMAILS mediante platformCtx(). */
@@ -44,7 +46,6 @@ const ADMIN_ONLY_READS = [
   "app/api/waiters GET", // incluye los PIN de los meseros
   "app/api/suggestions GET",
   "app/api/statistics GET",
-  "app/api/orders/delivery GET", // nombre, teléfono y dirección de los clientes
   "app/api/tenant/payments GET", // estado de la cuenta de ePayco
 ];
 
