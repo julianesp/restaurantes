@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { publicCtx, adminCtx, getTenantRole, getVerifiedEmails } from "@/lib/tenant";
-import { all, first, insert, deleteOwned, updateOwned, batch, newId, nowIso } from "@/lib/db";
+import { all, first, insert, deleteOwned, updateOwned, batch, run, newId, nowIso } from "@/lib/db";
+import { newAccessToken } from "@/lib/tiquetera";
 
 // GET: listar tiqueteras (admin) o buscar las propias por email (cliente autenticado)
 export async function GET(request: Request) {
@@ -28,7 +29,21 @@ export async function GET(request: Request) {
   if (id) { sql += " AND id = ?"; params.push(id); }
   sql += " ORDER BY created_at DESC";
 
-  return NextResponse.json(await all(sql, ...params));
+  const rows = await all(sql, ...params);
+  // ?moves=1 (panel): cada tiquetera con su historial, para pintar las casillas con fecha en una sola consulta
+  if (membership && searchParams.get("moves") === "1" && rows.length > 0) {
+    const moves = await all(
+      "SELECT tiquetera_id, tipo, cantidad, created_at FROM tiquetera_movimientos WHERE restaurant_id = ? ORDER BY created_at ASC",
+      tenant.id
+    );
+    const byId = new Map<string, unknown[]>();
+    for (const m of moves) {
+      const key = String(m.tiquetera_id);
+      byId.set(key, [...(byId.get(key) ?? []), { tipo: m.tipo, cantidad: m.cantidad, created_at: m.created_at }]);
+    }
+    return NextResponse.json(rows.map((r) => ({ ...r, movimientos: byId.get(String(r.id)) ?? [] })));
+  }
+  return NextResponse.json(rows);
 }
 
 /** Hoy en Colombia como AAAA-MM-DD. */
@@ -82,6 +97,8 @@ export async function POST(request: Request) {
     activa: true,
     registrada_por: registrada_por || adminEmail,
     notas: notas || null,
+    // Enlace personal para que el cliente vea sus comidas (/tiquetera/<token>)
+    access_token: newAccessToken(),
     ...(created ? { created_at: created } : {}),
   });
   return NextResponse.json(data, { status: 201 });
@@ -107,7 +124,8 @@ export async function PATCH(request: Request) {
   const { tenant, email: adminEmail } = ctx;
 
   const { id, accion, registrado_por, nota } = await request.json();
-  // accion: "descontar" | "recargar" | "desactivar" | "activar"
+  // accion: "descontar" (marcar una comida) | "anular" (desmarcar la última) | "recargar" |
+  // "desactivar" | "activar" | "enlace" (el enlace personal del cliente; se crea si no existe)
 
   if (!id || !accion) return NextResponse.json({ error: "id y accion son requeridos" }, { status: 400 });
 
@@ -146,6 +164,31 @@ export async function PATCH(request: Request) {
 
     const updated = await first("SELECT * FROM tiqueteras WHERE id = ? AND restaurant_id = ?", id, tenant.id);
     return NextResponse.json({ ...updated, comidas_restantes: restantes });
+  }
+
+  if (accion === "anular") {
+    if (tiquetera.comidas_usadas <= 0) return NextResponse.json({ error: "No hay comidas marcadas" }, { status: 400 });
+    const restantes = tiquetera.comidas_total - (tiquetera.comidas_usadas - 1);
+    await batch([
+      {
+        sql: "UPDATE tiqueteras SET comidas_usadas = comidas_usadas - 1 WHERE id = ? AND restaurant_id = ? AND comidas_usadas > 0",
+        params: [id, tenant.id],
+      },
+      movimiento("anulacion", 1, restantes, "Comida desmarcada"),
+    ]);
+    const updated = await first("SELECT * FROM tiqueteras WHERE id = ? AND restaurant_id = ?", id, tenant.id);
+    return NextResponse.json({ ...updated, comidas_restantes: restantes });
+  }
+
+  if (accion === "enlace") {
+    const current = await first<{ access_token: string | null }>("SELECT access_token FROM tiqueteras WHERE id = ? AND restaurant_id = ?", id, tenant.id);
+    let token = current?.access_token ?? null;
+    if (!token) {
+      token = newAccessToken();
+      await run("UPDATE tiqueteras SET access_token = ? WHERE id = ? AND restaurant_id = ? AND access_token IS NULL", token, id, tenant.id);
+      token = (await first<{ access_token: string }>("SELECT access_token FROM tiqueteras WHERE id = ? AND restaurant_id = ?", id, tenant.id))?.access_token ?? token;
+    }
+    return NextResponse.json({ token, path: `/tiquetera/${token}` });
   }
 
   if (accion === "recargar") {

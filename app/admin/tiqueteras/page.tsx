@@ -4,8 +4,10 @@ import { useState, useEffect } from "react";
 import Swal from "sweetalert2";
 import {
   Plus, Search, RefreshCw, Ticket, UtensilsCrossed,
-  CheckCircle, XCircle, ChevronDown, ChevronUp, X, Trash2,
+  CheckCircle, XCircle, ChevronDown, ChevronUp, X, Trash2, Share2,
 } from "lucide-react";
+import MealCard from "@/components/tiquetera/MealCard";
+import { mealSlots, type MealSlot, type TiqueteraMove } from "@/lib/tiquetera";
 
 interface Tiquetera {
   id: string;
@@ -18,6 +20,8 @@ interface Tiquetera {
   registrada_por: string;
   notas: string | null;
   created_at: string;
+  /** Historial (GET ?moves=1) para las fechas de las casillas */
+  movimientos?: TiqueteraMove[];
 }
 
 interface Movimiento {
@@ -58,7 +62,7 @@ export default function TiqueterasAdminPage() {
   const load = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/tiqueteras");
+      const res = await fetch("/api/tiqueteras?moves=1");
       if (res.ok) setTiqueteras(await res.json());
     } finally {
       setLoading(false);
@@ -120,6 +124,63 @@ export default function TiqueterasAdminPage() {
     setDescuentoCantidad(1);
     setMovimientos((prev) => { const n = { ...prev }; delete n[t.id]; return n; });
     await load();
+  };
+
+  // Casillas: tocar la siguiente libre marca la comida de hoy; tocar la última marcada la desmarca
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const tapSlot = async (t: Tiquetera, slot: MealSlot, action: "marcar" | "desmarcar") => {
+    if (action === "desmarcar") {
+      const ok = await Swal.fire({
+        title: `¿Desmarcar la comida ${slot.n}?`,
+        text: "Úsalo solo si se marcó por error: la comida vuelve a quedar disponible.",
+        icon: "question", showCancelButton: true, confirmButtonText: "Sí, desmarcar", cancelButtonText: "Cancelar",
+        confirmButtonColor: "rgb(var(--primary-500))", cancelButtonColor: "#6b7280", reverseButtons: true,
+      });
+      if (!ok.isConfirmed) return;
+    }
+    setBusyId(t.id);
+    try {
+      const res = await fetch("/api/tiqueteras", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: t.id, accion: action === "marcar" ? "descontar" : "anular", registrado_por: "Admin" }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        Swal.fire({ icon: "error", title: "No se pudo", text: body.error || "Intenta de nuevo.", confirmButtonColor: "rgb(var(--primary-500))" });
+      }
+      setMovimientos((prev) => { const n = { ...prev }; delete n[t.id]; return n; });
+      await load();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // Enlace personal del cliente: ve sus comidas sin cuenta y nunca entra al panel
+  const compartir = async (t: Tiquetera) => {
+    const res = await fetch("/api/tiqueteras", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: t.id, accion: "enlace" }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.path) {
+      Swal.fire({ icon: "error", title: "No se pudo crear el enlace", text: body.error || "Intenta de nuevo." });
+      return;
+    }
+    const url = `${window.location.origin}${body.path}`;
+    const text = `Hola ${t.cliente_nombre.split(" ")[0]}, aquí puedes ver las comidas de tu tiquetera: ${url}`;
+    const phone = (t.cliente_telefono || "").replace(/\D/g, "");
+    const wa = phone ? `https://wa.me/${phone.length === 10 ? `57${phone}` : phone}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
+    const choice = await Swal.fire({
+      title: "Enlace de la tiquetera",
+      html: `<p style="margin-bottom:8px">${t.cliente_nombre.replace(/</g, "&lt;")} ve aquí sus comidas, sin cuenta ni contraseña:</p><code style="font-size:12px;word-break:break-all">${url}</code>`,
+      showCancelButton: true, showDenyButton: true,
+      confirmButtonText: "Enviar por WhatsApp", denyButtonText: "Copiar enlace", cancelButtonText: "Cerrar",
+      confirmButtonColor: "#25D366", denyButtonColor: "rgb(var(--primary-500))",
+    });
+    if (choice.isConfirmed) window.open(wa, "_blank", "noopener");
+    else if (choice.isDenied) navigator.clipboard?.writeText(url).catch(() => {});
   };
 
   const recargar = async (id: string) => {
@@ -244,7 +305,7 @@ export default function TiqueterasAdminPage() {
                   onChange={(e) => setForm({ ...form, cliente_email: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
                   placeholder="correo@ejemplo.com" />
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Con correo, el cliente puede ver su saldo en «Mi tiquetera».</p>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">No hace falta: el cliente ve sus comidas con el enlace que le mandas por WhatsApp.</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Teléfono</label>
@@ -372,6 +433,18 @@ export default function TiqueterasAdminPage() {
                       <p className="text-xs text-gray-400 mt-1">{restantes} restantes · {t.comidas_usadas} usadas</p>
                     </div>
 
+                    {/* Casillas: una por comida */}
+                    <div className="mb-4">
+                      <MealCard
+                        slots={mealSlots(t.comidas_total, t.comidas_usadas, t.movimientos ?? [])}
+                        onTap={t.activa ? (slot, action) => tapSlot(t, slot, action) : undefined}
+                        disabled={busyId === t.id}
+                      />
+                      {t.activa && restantes > 0 && (
+                        <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Toca la casilla con “+” cuando el cliente coma. La última marcada se puede desmarcar si fue un error.</p>
+                      )}
+                    </div>
+
                     {/* Acciones */}
                     <div className="flex flex-wrap gap-2">
                       {/* Descontar */}
@@ -431,6 +504,15 @@ export default function TiqueterasAdminPage() {
                           Recargar 30 comidas
                         </button>
                       )}
+
+                      {/* Enlace del cliente */}
+                      <button
+                        onClick={() => compartir(t)}
+                        className="flex items-center gap-1.5 bg-[#25D366]/15 hover:bg-[#25D366]/25 text-green-800 dark:text-green-300 px-3 py-1.5 rounded-lg text-sm font-medium transition-all"
+                      >
+                        <Share2 className="w-4 h-4" />
+                        Enlace para el cliente
+                      </button>
 
                       {/* Activar/Desactivar */}
                       <button
