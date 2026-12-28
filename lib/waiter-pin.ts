@@ -12,3 +12,16 @@ export const PIN_RULE_TEXT = `El PIN debe tener entre ${PIN_MIN_LENGTH} y ${PIN_
 export function isValidPin(pin: unknown): pin is string {
   return typeof pin === "string" && PIN_REGEX.test(pin);
 }
+
+// Meseros sin correo: entran solo con su PIN en /mesero. La tabla `waiters` exige un correo único,
+// así que se guarda uno interno con el dominio reservado `.invalid` (nunca puede existir ni
+// verificarse en Clerk, así que nadie inicia sesión con él). Nunca se muestra en pantalla.
+export const NO_EMAIL_DOMAIN = "sin-correo.invalid";
+
+export function isNoEmail(email: unknown): boolean {
+  return typeof email === "string" && email.toLowerCase().endsWith(`@${NO_EMAIL_DOMAIN}`);
+}
+
+export function noEmailFor(id: string): string {
+  return `mesero-${id}@${NO_EMAIL_DOMAIN}`;
+}

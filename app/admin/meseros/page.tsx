@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Trash2, UserCheck, UserX, KeyRound, RefreshCw, ChefHat, UtensilsCrossed, Copy, Mail, X } from "lucide-react";
+import { Plus, Trash2, UserCheck, UserX, KeyRound, RefreshCw, ChefHat, UtensilsCrossed, Copy, X } from "lucide-react";
 import ModalPortal from "@/components/ModalPortal";
 import Swal from "sweetalert2";
 import { isValidPin, PIN_MAX_LENGTH, PIN_MIN_LENGTH, PIN_RULE_TEXT } from "@/lib/waiter-pin";
 
 // Equipo: meseros y chefs. Cada persona entra con su PROPIO correo (el dueño no comparte el suyo) y
-// ve solo lo suyo; los meseros pueden tener además un PIN para una tableta compartida.
+// ve solo lo suyo. Un mesero también puede no tener correo: entra en /mesero con su PIN, desde su
+// celular o desde una tableta compartida.
 
 interface Person {
   email: string;
@@ -16,6 +17,8 @@ interface Person {
   active: boolean;
   account: boolean;
   pin: boolean;
+  /** Sin correo: entra solo con su PIN (su `email` es interno y no se muestra) */
+  noEmail?: boolean;
 }
 
 const emptyForm = { name: "", email: "", role: "waiter" as Person["role"], pin: "" };
@@ -63,6 +66,10 @@ export default function EquipoAdminPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (form.role === "waiter" && !form.email.trim() && !form.pin) {
+      Swal.fire({ icon: "warning", title: "Falta el PIN", text: "Sin correo, el mesero entra con un PIN. Escríbele uno.", confirmButtonColor: color });
+      return;
+    }
     if (form.pin && !isValidPin(form.pin)) {
       Swal.fire({ icon: "warning", title: "PIN muy corto", text: `${PIN_RULE_TEXT}.`, confirmButtonColor: color });
       return;
@@ -75,12 +82,31 @@ export default function EquipoAdminPage() {
       await load();
       setForm(emptyForm);
       setShowForm(false);
-      Swal.fire({
-        icon: "success",
-        title: "Agregado al equipo",
-        text: `${form.name} ya puede entrar con ${form.email}.`,
-        confirmButtonColor: color,
-      });
+      const meseroUrl = `${origin}/mesero`;
+      if (data.noEmail) {
+        // Sin correo: el dueño le manda el enlace (el PIN se lo dice él, no va en el mensaje)
+        const share = await Swal.fire({
+          icon: "success",
+          title: "Agregado al equipo",
+          html: `${form.name.replace(/</g, "&lt;")} entra en <strong>${meseroUrl.replace(/^https?:\/\//, "")}</strong> desde su celular y escribe su PIN.`,
+          showCancelButton: true,
+          confirmButtonText: "Enviarle el enlace por WhatsApp",
+          cancelButtonText: "Listo",
+          confirmButtonColor: color,
+          reverseButtons: true,
+        });
+        if (share.isConfirmed) {
+          const text = `Hola ${form.name}, para tomar los pedidos entra aquí y escribe tu PIN: ${meseroUrl}`;
+          window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+        }
+      } else {
+        Swal.fire({
+          icon: "success",
+          title: "Agregado al equipo",
+          text: `${form.name} ya puede entrar con ${form.email}.`,
+          confirmButtonColor: color,
+        });
+      }
     } catch (err) {
       fail(err instanceof Error ? err.message : "No se pudo agregar");
     } finally {
@@ -97,7 +123,7 @@ export default function EquipoAdminPage() {
   const changePin = async (p: Person) => {
     const { value: newPin } = await Swal.fire({
       title: p.pin ? `Cambiar PIN de ${p.name}` : `PIN para ${p.name}`,
-      text: "Sirve para entrar en una tableta compartida sin usar su correo.",
+      text: p.noEmail ? "Con este PIN entra en /mesero desde su celular." : "Sirve para entrar sin usar su correo, desde su celular o una tableta compartida.",
       input: "text",
       inputLabel: `PIN (${PIN_MIN_LENGTH}-${PIN_MAX_LENGTH} dígitos)`,
       inputAttributes: { maxlength: String(PIN_MAX_LENGTH), pattern: "[0-9]*", inputmode: "numeric" },
@@ -117,7 +143,7 @@ export default function EquipoAdminPage() {
   const remove = async (p: Person) => {
     const result = await Swal.fire({
       title: "¿Quitar del equipo?",
-      html: `<strong>${p.name.replace(/</g, "&lt;")}</strong> ya no podrá entrar${p.pin ? " (ni con su correo ni con su PIN)" : ""}.`,
+      html: `<strong>${p.name.replace(/</g, "&lt;")}</strong> ya no podrá entrar${p.noEmail ? " con su PIN" : p.pin ? " (ni con su correo ni con su PIN)" : ""}.`,
       icon: "warning",
       showCancelButton: true,
       confirmButtonText: "Sí, quitar",
@@ -166,10 +192,13 @@ export default function EquipoAdminPage() {
 
         {/* Cómo entran */}
         <div className="bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-xl p-4 mb-6 text-sm text-primary-900 dark:text-primary-200">
-          <p className="font-semibold mb-1 flex items-center gap-2"><Mail className="w-4 h-4" />Cada quien entra con su propio correo</p>
+          <p className="font-semibold mb-1 flex items-center gap-2"><KeyRound className="w-4 h-4" />Cómo entran</p>
+          <p className="mb-1">
+            <strong>Meseros:</strong> basta con su nombre y un PIN. Mándale el enlace de meseros; lo abre en su celular y escribe el PIN. No necesita correo.
+          </p>
           <p className="mb-3">
-            Agrega el correo de tu mesero o chef y pídele que inicie sesión con ese mismo correo (con Google o con el código que le llega).
-            Nunca compartas tu correo ni tu contraseña: verán solo su parte, sin acceso a ventas, menú ni configuración.
+            <strong>Chef:</strong> entra con su propio correo (con Google o con el código que le llega).
+            Nunca compartas tu correo ni tu contraseña: cada quien ve solo su parte, sin acceso a ventas, menú ni configuración.
           </p>
           <div className="flex flex-wrap gap-2">
             {links.map(({ label, path, Icon }) => (
@@ -208,26 +237,30 @@ export default function EquipoAdminPage() {
               </div>
             </fieldset>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-              <div>
-                <label htmlFor="team-name" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nombre *</label>
-                <input id="team-name" required minLength={2} maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={input} placeholder="Ej: Carlos López" />
-              </div>
-              <div>
-                <label htmlFor="team-email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Correo *</label>
-                <input id="team-email" required type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={input} placeholder="carlos@correo.com" />
-              </div>
+            <div className="mb-4">
+              <label htmlFor="team-name" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nombre *</label>
+              <input id="team-name" required minLength={2} maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={input} placeholder="Ej: Carlos López" />
             </div>
 
             {form.role === "waiter" && (
               <div className="mb-4">
                 <label htmlFor="team-pin" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  PIN <span className="font-normal text-gray-500">(opcional · {PIN_MIN_LENGTH}-{PIN_MAX_LENGTH} dígitos)</span>
+                  PIN {form.email.trim() ? <span className="font-normal text-gray-500">(opcional)</span> : "*"} <span className="font-normal text-gray-500">· {PIN_MIN_LENGTH} a {PIN_MAX_LENGTH} dígitos</span>
                 </label>
-                <input id="team-pin" value={form.pin} maxLength={PIN_MAX_LENGTH} inputMode="numeric" onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, "") })} className={`${input} tracking-widest font-mono sm:max-w-xs`} placeholder="123456" />
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Para una tableta compartida en el local. Con su correo entra sin PIN.</p>
+                <input id="team-pin" required={!form.email.trim()} value={form.pin} maxLength={PIN_MAX_LENGTH} inputMode="numeric" autoComplete="off" onChange={(e) => setForm({ ...form, pin: e.target.value.replace(/\D/g, "") })} className={`${input} tracking-widest font-mono`} placeholder="482193" />
+                <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">Con este PIN entra en el enlace de meseros desde su celular. Díselo en persona.</p>
               </div>
             )}
+
+            <div className="mb-4">
+              <label htmlFor="team-email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Correo {form.role === "chef" ? "*" : <span className="font-normal text-gray-500">(opcional)</span>}
+              </label>
+              <input id="team-email" required={form.role === "chef"} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={input} placeholder="carlos@correo.com" />
+              {form.role === "waiter" && (
+                <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">Si lo pones, también puede entrar con su correo, sin PIN.</p>
+              )}
+            </div>
 
             <div className="flex gap-2 justify-end">
               <button type="button" onClick={closeForm} className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
@@ -249,7 +282,7 @@ export default function EquipoAdminPage() {
         ) : people.length === 0 ? (
           <div className="text-center py-20 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700">
             <p className="text-gray-500 dark:text-gray-400">Todavía no hay nadie en tu equipo.</p>
-            <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Agrega a tus meseros y a tu chef con su correo.</p>
+            <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Agrega a tus meseros con su nombre y un PIN, y a tu chef con su correo.</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -260,11 +293,11 @@ export default function EquipoAdminPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-gray-900 dark:text-white truncate">{p.name}</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{p.email}</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400 truncate">{p.noEmail ? "Sin correo" : p.email}</p>
                   <p className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-medium">
                     <span className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700 dark:bg-gray-700 dark:text-gray-200">{p.role === "chef" ? "Chef" : "Mesero"}</span>
                     {p.account && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">Entra con su correo</span>}
-                    {p.pin && <span className="rounded-full bg-purple-100 px-2 py-0.5 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">Tiene PIN</span>}
+                    {p.pin && <span className="rounded-full bg-purple-100 px-2 py-0.5 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">{p.noEmail ? "Entra con su PIN" : "Tiene PIN"}</span>}
                   </p>
                 </div>
                 <span className={`text-xs font-semibold px-2 py-1 rounded-full flex-shrink-0 ${p.active ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400" : "bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400"}`}>

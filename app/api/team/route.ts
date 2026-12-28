@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { adminCtx, isPlatformAdminEmail } from "@/lib/tenant";
 import { all, first, batch, newId, nowIso, isUniqueViolation, type Row } from "@/lib/db";
-import { isValidPin, PIN_RULE_TEXT } from "@/lib/waiter-pin";
+import { isValidPin, isNoEmail, noEmailFor, PIN_RULE_TEXT } from "@/lib/waiter-pin";
 import { hashPin } from "@/lib/waiter-session";
 
 // Equipo del restaurante: meseros y chefs. Cada persona entra con su PROPIO correo (miembro con rol
 // waiter/chef en restaurant_members) y, si es mesero, además puede tener un PIN (tabla waiters) para
-// una tableta compartida. Ninguno de los dos roles administra: adminCtx() solo acepta owner/admin.
+// una tableta compartida. Un mesero también puede agregarse SIN correo: solo nombre + PIN, y entra en
+// /mesero con ese PIN desde su celular (correo interno `@sin-correo.invalid`, ver lib/waiter-pin.ts).
+// Ninguno de los dos roles administra: adminCtx() solo acepta owner/admin.
 
 const ROLES = ["waiter", "chef"] as const;
 type Role = (typeof ROLES)[number];
@@ -24,6 +26,8 @@ interface Person {
   account: boolean;
   /** Tiene PIN de mesero */
   pin: boolean;
+  /** Mesero sin correo: entra solo con su PIN (el `email` es un identificador interno, no se muestra) */
+  noEmail: boolean;
   created_at: string;
 }
 
@@ -45,7 +49,7 @@ export async function GET() {
     const email = norm(m.email);
     people.set(email, {
       email, role: m.role as Role, name: String(m.name || email.split("@")[0]),
-      active: !!m.active, account: true, pin: false, created_at: String(m.created_at),
+      active: !!m.active, account: true, pin: false, noEmail: false, created_at: String(m.created_at),
     });
   }
   for (const w of waiters) {
@@ -57,14 +61,14 @@ export async function GET() {
     } else {
       // Mesero creado antes de los roles: solo entra con su PIN
       people.set(email, {
-        email, role: "waiter", name: String(w.name), active: !!w.active, account: false, pin: true, created_at: String(w.created_at),
+        email, role: "waiter", name: String(w.name), active: !!w.active, account: false, pin: true, noEmail: isNoEmail(email), created_at: String(w.created_at),
       });
     }
   }
   return NextResponse.json([...people.values()].sort((a, b) => a.name.localeCompare(b.name, "es")));
 }
 
-// POST: agrega a alguien al equipo { name, email, role, pin? }
+// POST: agrega a alguien al equipo { name, email?, role, pin? }. Sin correo, solo un mesero con PIN.
 export async function POST(request: Request) {
   const ctx = await adminCtx();
   if (!ctx.ok) return ctx.res;
@@ -77,10 +81,28 @@ export async function POST(request: Request) {
   const pin = body.pin ? String(body.pin) : "";
 
   if (name.length < 2 || name.length > 60) return bad("El nombre debe tener entre 2 y 60 caracteres");
-  if (!EMAIL.test(email)) return bad("Escribe un correo válido");
   if (!ROLES.includes(role)) return bad("El rol debe ser mesero o chef");
   if (pin && role !== "waiter") return bad("El PIN es solo para meseros");
   if (pin && !isValidPin(pin)) return bad(PIN_RULE_TEXT);
+
+  if (!email) {
+    // Mesero sin correo: nombre + PIN y nada más
+    if (role !== "waiter") return bad("El chef entra con su correo: escríbelo");
+    if (!pin) return bad("Sin correo, el mesero necesita un PIN para entrar");
+    const id = newId();
+    try {
+      await batch([{
+        sql: `INSERT INTO waiters (id, restaurant_id, name, email, pin, active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)`,
+        params: [id, tenant.id, name, noEmailFor(id), await hashPin(tenant.id, pin), nowIso()],
+      }]);
+    } catch (error) {
+      if (isUniqueViolation(error)) return bad("Ese PIN ya está en uso", 409);
+      throw error;
+    }
+    return NextResponse.json({ ok: true, noEmail: true }, { status: 201 });
+  }
+
+  if (!EMAIL.test(email) || isNoEmail(email)) return bad("Escribe un correo válido");
   // La cuenta de Brasaya analiza los restaurantes: no trabaja en ninguno
   if (isPlatformAdminEmail(email)) return bad("Ese correo es de la administración de Brasaya y no puede ser parte de un equipo");
 

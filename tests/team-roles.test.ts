@@ -291,6 +291,35 @@ describe("/api/team (solo administradores)", () => {
       expect((await send("POST", body)).status).toBe(expected);
     });
 
+    it("agrega un mesero SIN correo, solo con nombre y PIN: entra con el PIN y no queda como cuenta", async () => {
+      const res = await send("POST", { name: "Pedro", email: "", role: "waiter", pin: "556677" });
+      expect(res.status).toBe(201);
+      expect(await res.json()).toMatchObject({ noEmail: true });
+      const w = db.prepare("SELECT email, pin FROM waiters WHERE name = 'Pedro'").get() as { email: string; pin: string };
+      expect(w.email).toMatch(/@sin-correo\.invalid$/);
+      expect(w.pin).toMatch(/^h1:/);
+      expect(db.prepare("SELECT COUNT(*) AS n FROM restaurant_members WHERE email = ?").get(w.email)).toEqual({ n: 0 });
+      const list = (await (await team.GET()).json()) as Array<Record<string, unknown>>;
+      expect(list.find((p) => p.name === "Pedro")).toMatchObject({ role: "waiter", account: false, pin: true, noEmail: true });
+      // Se maneja por su identificador interno como cualquier otro
+      expect((await send("PATCH", { email: w.email, pin: "778899" })).status).toBe(200);
+      expect((await send("DELETE", {}, `?email=${encodeURIComponent(w.email)}`)).status).toBe(200);
+      expect(db.prepare("SELECT COUNT(*) AS n FROM waiters WHERE name = 'Pedro'").get()).toEqual({ n: 0 });
+    });
+
+    it.each([
+      ["mesero sin correo ni PIN", { name: "Pedro", role: "waiter" }],
+      ["chef sin correo", { name: "Chef X", role: "chef" }],
+      ["correo interno a mano", { name: "Pedro", email: "x@sin-correo.invalid", role: "waiter", pin: "556677" }],
+    ])("sin correo rechaza %s", async (_label, body) => {
+      expect((await send("POST", body)).status).toBe(400);
+    });
+
+    it("un mesero sin correo con un PIN repetido → 409", async () => {
+      await send("POST", { name: "Carla Uno", email: "c1@pizza.co", role: "waiter", pin: "482193" });
+      expect((await send("POST", { name: "Pedro", role: "waiter", pin: "482193" })).status).toBe(409);
+    });
+
     it("un PIN repetido en el mismo restaurante → 409", async () => {
       await send("POST", { name: "Carla Uno", email: "c1@pizza.co", role: "waiter", pin: "482193" });
       expect((await send("POST", { name: "Carla Dos", email: "c2@pizza.co", role: "waiter", pin: "482193" })).status).toBe(409);
