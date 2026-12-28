@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Link as LinkIcon, X, Loader2 } from "lucide-react";
+import { Camera, X, Loader2 } from "lucide-react";
 import { uploadImage } from "@/lib/image-upload";
 
 interface ImageUploaderProps {
   value: string;
   onChange: (url: string) => void;
-  /** false: no abre la cámara directo (deja elegir una captura de la galería, p. ej. un QR). */
+  /** false: el texto invita a elegir de la galería (p. ej. un QR) en vez de tomar la foto. */
   camera?: boolean;
   /** "contain": la vista previa muestra la imagen completa, sin recortar (p. ej. un QR). */
   fit?: "cover" | "contain";
@@ -18,7 +18,6 @@ interface ImageUploaderProps {
 export default function ImageUploader({ value, onChange, camera = true, fit = "cover", buttonLabel }: ImageUploaderProps) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"upload" | "url">("upload");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = async (file: File) => {
@@ -47,7 +46,6 @@ export default function ImageUploader({ value, onChange, camera = true, fit = "c
       ref={inputRef}
       type="file"
       accept="image/*"
-      capture={camera ? "environment" : undefined}
       className="hidden"
       onChange={(e) => { if (e.target.files?.[0]) handleFile(e.target.files[0]); }}
     />
@@ -92,36 +90,7 @@ export default function ImageUploader({ value, onChange, camera = true, fit = "c
 
   return (
     <div className="space-y-2">
-      {/* Tabs */}
-      <div className="flex gap-1 bg-gray-100 dark:bg-gray-700 rounded-lg p-1 w-fit">
-        <button
-          type="button"
-          onClick={() => setTab("upload")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-            tab === "upload"
-              ? "bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm"
-              : "text-gray-500 dark:text-gray-400"
-          }`}
-        >
-          <Camera className="w-3.5 h-3.5" />
-          Subir foto
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("url")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-all ${
-            tab === "url"
-              ? "bg-white dark:bg-gray-600 text-gray-900 dark:text-white shadow-sm"
-              : "text-gray-500 dark:text-gray-400"
-          }`}
-        >
-          <LinkIcon className="w-3.5 h-3.5" />
-          URL
-        </button>
-      </div>
-
-      {tab === "upload" && (
-        <div
+      <div
           onClick={() => inputRef.current?.click()}
           onDrop={handleDrop}
           onDragOver={(e) => e.preventDefault()}
@@ -137,23 +106,12 @@ export default function ImageUploader({ value, onChange, camera = true, fit = "c
             <div className="flex flex-col items-center gap-2">
               <Camera className="w-8 h-8 text-gray-400" />
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                {camera ? "Toca para tomar foto o elegir del dispositivo" : "Toca para elegir la imagen de tu galería"}
+                {camera ? "Toca para elegir una foto reciente o tomarla" : "Toca para elegir la imagen de tu galería"}
               </p>
               <p className="text-xs text-gray-400">JPG, PNG o WebP · las fotos grandes se reducen solas</p>
             </div>
           )}
         </div>
-      )}
-
-      {tab === "url" && (
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500"
-          placeholder="https://..."
-        />
-      )}
 
       {error && <p className="text-xs text-red-500">{error}</p>}
 
