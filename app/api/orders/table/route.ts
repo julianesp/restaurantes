@@ -92,6 +92,11 @@ export async function POST(request: Request) {
           String(dish.description || ""), String(dish.price), quantity, price * quantity, now,
         ],
       })),
+      // La mesa con pedido queda ocupada (si el restaurante la tiene creada en el panel)
+      {
+        sql: "UPDATE restaurant_tables SET occupied = 1, occupied_at = COALESCE(occupied_at, ?), updated_at = ? WHERE restaurant_id = ? AND table_number = ? AND occupied = 0",
+        params: [now, now, tenant.id, /^\d+$/.test(String(tableId)) ? Number(tableId) : -1],
+      },
     ]);
 
     const order = await first<Row>("SELECT * FROM table_orders WHERE id = ? AND restaurant_id = ?", orderId, tenant.id);

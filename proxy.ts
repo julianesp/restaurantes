@@ -43,6 +43,7 @@ const isPublicRoute = createRouteMatcher([
   "/api/permanent-dishes(.*)", // Platos permanentes (lectura pública para el modal)
   "/mesero(.*)", // Panel del mesero (protegido por PIN propio)
   "/api/waiters/verify", // Verificación de PIN de mesero
+  "/api/tables", // Mesas libres/ocupadas: lectura pública (reservas); cambios con adminCtx/staffCtx en la ruta (el mesero con PIN no tiene sesión de Clerk)
   "/api/kitchen-chat", // Chat de cocina: lo autoriza staffCtx() (sesión de mesero o miembro del panel)
   "/register", // Redirige a /registro (error de escritura frecuente)
   "/terminos", // Términos y condiciones de Brasaya

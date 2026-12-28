@@ -8,6 +8,7 @@ import { createReservationDetailsMessage } from "../utils/whatsapp";
 import { useBranding } from "@/context/TenantContext";
 import DataNotice from "@/components/DataNotice";
 import ModalPortal from "@/components/ModalPortal";
+import type { TableState } from "@/components/tables/useTables";
 
 interface ReservationModalProps {
   isOpen: boolean;
@@ -23,8 +24,22 @@ const ReservationModal = ({ isOpen, onClose }: ReservationModalProps) => {
     fecha: "",
     hora: "",
     personas: "",
+    mesa: "",
     comentarios: "",
   });
+  // Mesas del restaurante y si están ocupadas ahora (las marca el restaurante desde su panel)
+  const [tables, setTables] = useState<TableState[]>([]);
+  useEffect(() => {
+    if (!isOpen) return;
+    fetch("/api/tables", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((t: TableState[]) => setTables(Array.isArray(t) ? t : []))
+      .catch(() => setTables([]));
+  }, [isOpen]);
+  const freeCount = tables.filter((t) => !t.occupied).length;
+  /** Comentarios + la mesa elegida, para el mensaje y el aviso al restaurante. */
+  const notesWithTable = () =>
+    [formData.mesa ? `Mesa preferida: ${formData.mesa}` : "", formData.comentarios.trim()].filter(Boolean).join(" · ");
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
@@ -115,7 +130,7 @@ const ReservationModal = ({ isOpen, onClose }: ReservationModalProps) => {
         date: formData.fecha,
         time: formData.hora,
         people: formData.personas,
-        notes: formData.comentarios || undefined,
+        notes: notesWithTable() || undefined,
       });
       window.open(url, "_blank", "noopener,noreferrer");
       return;
@@ -128,7 +143,7 @@ const ReservationModal = ({ isOpen, onClose }: ReservationModalProps) => {
       const reference = generatePaymentReference('RESERVA');
 
       // Crear descripción del pago
-      const description = `Reserva - ${formData.nombre} - ${formData.fecha} ${formData.hora} - ${formData.personas} personas`;
+      const description = `Reserva - ${formData.nombre} - ${formData.fecha} ${formData.hora} - ${formData.personas} personas${formData.mesa ? ` - Mesa ${formData.mesa}` : ""}`;
 
       // URL de redirección después del pago (usa la variable de entorno o el origin actual)
       const baseUrl = process.env.NEXT_PUBLIC_APP_URL || window.location.origin;
@@ -153,6 +168,7 @@ const ReservationModal = ({ isOpen, onClose }: ReservationModalProps) => {
       // Guardar datos de la reserva en localStorage para después del pago
       localStorage.setItem(`reserva_${reference}`, JSON.stringify({
         ...formData,
+        comentarios: notesWithTable(),
         reference,
         createdAt: new Date().toISOString(),
       }));
@@ -320,6 +336,48 @@ const ReservationModal = ({ isOpen, onClose }: ReservationModalProps) => {
               <p className="text-red-500 text-sm mt-1">{errors.personas}</p>
             )}
           </div>
+
+          {/* Mesa: el cliente ve cuáles están ocupadas ahora mismo */}
+          {tables.length > 0 && (
+            <div>
+              <label htmlFor="reserva-mesa" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Mesa (opcional)
+              </label>
+              <p className="mb-2 flex items-center gap-3 text-xs text-gray-600 dark:text-gray-400">
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-green-500" />{freeCount} {freeCount === 1 ? "libre" : "libres"} ahora</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-500" />{tables.length - freeCount} {tables.length - freeCount === 1 ? "ocupada" : "ocupadas"}</span>
+              </p>
+              <div id="reserva-mesa" role="radiogroup" aria-label="Mesa" className="flex flex-wrap gap-2">
+                {tables.map(({ table_number: n, occupied, capacity }) => {
+                  const chosen = formData.mesa === String(n);
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      aria-checked={chosen}
+                      disabled={occupied}
+                      onClick={() => setFormData((prev) => ({ ...prev, mesa: chosen ? "" : String(n) }))}
+                      title={occupied ? `Mesa ${n}: ocupada ahora` : `Mesa ${n}: ${capacity} puestos`}
+                      className={`min-w-[3.25rem] rounded-xl border-2 px-2.5 py-1.5 text-sm font-bold leading-tight transition-colors ${
+                        occupied
+                          ? "cursor-not-allowed border-red-200 bg-red-50 text-red-400 line-through dark:border-red-900 dark:bg-red-950/30 dark:text-red-400/70"
+                          : chosen
+                            ? "border-primary-500 bg-primary-500 text-white"
+                            : "border-green-300 bg-green-50 text-green-800 hover:border-green-500 dark:border-green-800 dark:bg-green-950/30 dark:text-green-300"
+                      }`}
+                    >
+                      {n}
+                      <span className="block text-[10px] font-medium opacity-80 no-underline">{occupied ? "ocupada" : `${capacity} puestos`}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                Es la ocupación de este momento; el restaurante te confirma la mesa para tu hora.
+              </p>
+            </div>
+          )}
 
           {/* Comentarios */}
           <div>

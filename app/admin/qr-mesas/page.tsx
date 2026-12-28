@@ -2,45 +2,73 @@
 
 import { useState, useEffect } from "react";
 import { UtensilsCrossed, QrCode, Printer, Plus, Trash2 } from "lucide-react";
+import Swal from "sweetalert2";
+import { useTables } from "@/components/tables/useTables";
+import TableOccupancyStrip from "@/components/tables/TableOccupancyStrip";
 import OrdersBoard from "@/components/kitchen/OrdersBoard";
 import { QRCodeSVG } from "qrcode.react";
 
 // El QR apunta al subdominio del restaurante desde el que se está administrando
 const getBaseUrl = () =>
   typeof window !== "undefined" ? window.location.origin : process.env.NEXT_PUBLIC_BASE_URL || "";
-const TABLES_KEY = "qr_tables";
+
+/** Mesas que guardaba la versión anterior de esta página en el navegador (se pasan al servidor una vez). */
+const LEGACY_TABLES_KEY = "qr_tables";
 
 export default function MesasPedidosPage() {
   const [tab, setTab] = useState<"pedidos" | "qr">("pedidos");
-  // Mesas dinámicas
-  const [tables, setTables] = useState<number[]>([]);
+  const { tables: tableRows, reload, toggle } = useTables();
   const [newTableNum, setNewTableNum] = useState("");
+  const [busy, setBusy] = useState(false);
+  const tables = tableRows ?? [];
+  const occupiedCount = tables.filter((t) => t.occupied).length;
 
-  // Cargar mesas desde localStorage (o inicializar con 1-12)
-  useEffect(() => {
-    const saved = localStorage.getItem(TABLES_KEY);
-    if (saved) {
-      try { setTables(JSON.parse(saved)); } catch { setTables(Array.from({ length: 12 }, (_, i) => i + 1)); }
-    } else {
-      setTables(Array.from({ length: 12 }, (_, i) => i + 1));
+  const create = async (numbers: number[]) => {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/tables", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ numbers }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        Swal.fire({ icon: "error", title: "No se pudo", text: data.error || "No se pudo crear la mesa", confirmButtonColor: "rgb(var(--primary-500))" });
+      }
+      await reload();
+    } finally {
+      setBusy(false);
     }
-  }, []);
-
-  const saveTables = (updated: number[]) => {
-    setTables(updated);
-    localStorage.setItem(TABLES_KEY, JSON.stringify(updated));
   };
+
+  // Antes las mesas vivían solo en este navegador: si el servidor no tiene ninguna, se importan
+  useEffect(() => {
+    if (tableRows === null || tableRows.length > 0) return;
+    let saved: unknown = null;
+    try { saved = JSON.parse(localStorage.getItem(LEGACY_TABLES_KEY) || "null"); } catch { /* sin datos */ }
+    if (Array.isArray(saved) && saved.length > 0) {
+      create(saved.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 999)).then(() => {
+        try { localStorage.removeItem(LEGACY_TABLES_KEY); } catch { /* sin almacenamiento */ }
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tableRows]);
 
   const addTable = () => {
     const num = parseInt(newTableNum);
     if (!num || num < 1 || num > 999) return;
-    if (tables.includes(num)) { setNewTableNum(""); return; }
-    saveTables([...tables, num].sort((a, b) => a - b));
     setNewTableNum("");
+    if (tables.some((t) => t.table_number === num)) return;
+    create([num]);
   };
 
-  const removeTable = (num: number) => {
-    saveTables(tables.filter(t => t !== num));
+  const removeTable = async (num: number) => {
+    const ok = await Swal.fire({
+      title: `¿Eliminar la mesa ${num}?`, text: "Su QR impreso seguirá abriendo el menú, pero la mesa ya no aparecerá para reservar ni para el mesero.",
+      icon: "warning", showCancelButton: true, confirmButtonText: "Sí, eliminar", cancelButtonText: "Cancelar",
+      confirmButtonColor: "rgb(var(--primary-500))", reverseButtons: true,
+    });
+    if (!ok.isConfirmed) return;
+    await fetch(`/api/tables?n=${num}`, { method: "DELETE" });
+    await reload();
   };
 
   const printQR = (tableId: number) => {
@@ -71,7 +99,7 @@ export default function MesasPedidosPage() {
               Mesas
             </h1>
             <p className="text-gray-600 dark:text-gray-400">
-              Pedidos en tiempo real · QR por mesa
+              Pedidos en tiempo real · mesas libres y ocupadas · QR por mesa
             </p>
           </div>
         </div>
@@ -111,7 +139,7 @@ export default function MesasPedidosPage() {
               />
               <button
                 onClick={addTable}
-                disabled={!newTableNum}
+                disabled={!newTableNum || busy}
                 className="flex items-center gap-2 bg-primary-500 hover:bg-primary-600 disabled:opacity-40 text-white px-4 py-2 rounded-lg font-semibold text-sm transition-colors"
               >
                 <Plus className="w-4 h-4" />
@@ -123,19 +151,27 @@ export default function MesasPedidosPage() {
             {tables.length === 0 ? (
               <div className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl border border-dashed border-gray-300 dark:border-gray-600">
                 <QrCode className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
-                <p className="text-gray-500 dark:text-gray-400 font-medium">No hay mesas configuradas</p>
-                <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Agrega el número de una mesa para generar su QR</p>
+                <p className="text-gray-500 dark:text-gray-400 font-medium">{tableRows === null ? "Cargando mesas…" : "No hay mesas configuradas"}</p>
+                {tableRows !== null && (
+                  <>
+                    <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Agrega el número de una mesa para generar su QR, o crea varias de una vez</p>
+                    <button onClick={() => create(Array.from({ length: 12 }, (_, i) => i + 1))} disabled={busy} className="mt-4 rounded-lg bg-primary-500 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-600 disabled:opacity-50">
+                      Crear mesas de la 1 a la 12
+                    </button>
+                  </>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-                {tables.map((tableId) => {
+                {tables.map(({ table_number: tableId, occupied }) => {
                   const url = `${getBaseUrl()}/mesa/${tableId}`;
                   return (
                     <div key={tableId} className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-4 flex flex-col items-center gap-3 relative group">
                       <button
                         onClick={() => removeTable(tableId)}
                         title="Eliminar mesa"
-                        className="absolute top-2 right-2 p-1 rounded-full text-gray-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 opacity-0 group-hover:opacity-100 transition-all"
+                        aria-label={`Eliminar mesa ${tableId}`}
+                        className="absolute top-2 right-2 p-1 rounded-full text-gray-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all md:opacity-0 md:group-hover:opacity-100"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -148,6 +184,12 @@ export default function MesasPedidosPage() {
                         <Printer className="w-3.5 h-3.5" />
                         Imprimir
                       </button>
+                      <button
+                        onClick={() => toggle(tableId, !occupied)}
+                        className={`w-full rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${occupied ? "bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-300" : "bg-green-100 text-green-700 hover:bg-green-200 dark:bg-green-900/30 dark:text-green-300"}`}
+                      >
+                        {occupied ? "Ocupada · liberar" : "Libre · ocupar"}
+                      </button>
                     </div>
                   );
                 })}
@@ -157,7 +199,14 @@ export default function MesasPedidosPage() {
         )}
 
         {/* TAB PEDIDOS: el mismo tablero que usa la cocina (/cocina) */}
-        {tab === "pedidos" && <OrdersBoard />}
+        {tab === "pedidos" && (
+          <>
+            {tables.length > 0 && (
+              <TableOccupancyStrip tables={tables} occupiedCount={occupiedCount} onToggle={toggle} />
+            )}
+            <OrdersBoard />
+          </>
+        )}
       </div>
     </div>
   );

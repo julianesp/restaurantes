@@ -307,6 +307,7 @@ const Footer = () => {
                   <BrasayaMark size={18} />
                   Hecho con Brasaya
                 </span>
+                <span>Desde el Putumayo para todo Colombia con un <span role="img" aria-label="corazón verde">💚</span></span>
               </span>
             </div>
           </div>
