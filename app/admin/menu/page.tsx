@@ -619,11 +619,10 @@ export default function AdminMenuPage() {
       {/* Celular y tablet: el formulario en un modal de vidrio (translúcido con desenfoque, como el menú de la landing) */}
       {modalOpen && (
         <ModalPortal>
-          <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="menu-item-form-title">
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="menu-item-form-title">
             <div className="absolute inset-0 bg-black/20" onClick={resetForm} />
-            <div className="relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/60 bg-white/55 shadow-2xl backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-stone-900/55 sm:max-w-md sm:rounded-3xl">
-              <span className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-stone-300 dark:bg-stone-600 sm:hidden" aria-hidden />
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+            <div className="relative flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-white/60 bg-white/55 shadow-2xl backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-stone-900/55">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
                 {formBody}
               </div>
             </div>
