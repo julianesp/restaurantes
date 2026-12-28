@@ -12,6 +12,8 @@ export const RESERVED_SLUGS = new Set([
   "www", "app", "api", "admin", "dashboard", "mail", "smtp", "ftp", "static",
   "assets", "cdn", "blog", "docs", "help", "support", "status", "billing",
   "login", "signin", "signup", "registro", "plataforma", "demo", "test", "staging",
+  // Correo con Resend: send.brasaya.com y rsend.brasaya.com son registros DNS de envío (no del Worker)
+  "send", "rsend", "resend", "email", "correo",
 ]);
 
 export const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
