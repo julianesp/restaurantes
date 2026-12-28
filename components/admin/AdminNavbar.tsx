@@ -78,6 +78,7 @@ const groups: NavGroup[] = [
       { name: "Mesas", href: "/admin/qr-mesas", icon: UtensilsCrossed, hint: "Pedidos en el local y QR de cada mesa" },
       { name: "Panel Chef", href: "/admin/cocina", icon: ChefHat, hint: "Lo que la cocina tiene por preparar" },
       { name: "Panel Mesero", href: "/mesero", icon: ConciergeBell, hint: "Tomar pedidos en las mesas" },
+      { name: "Meseros y chefs", href: "/admin/meseros", icon: Users, hint: "Crear a tu equipo y darle acceso" },
       { name: "Chat Cocina", href: "/admin/chat", icon: MessagesSquare, hint: "Mensajes entre meseros y cocina" },
     ],
   },
@@ -108,7 +109,6 @@ const groups: NavGroup[] = [
     icon: Store,
     items: [
       { name: "Estadísticas", href: "/admin/estadisticas", icon: BarChart3, hint: "Ventas y platos más pedidos" },
-      { name: "Equipo", href: "/admin/meseros", icon: Users, hint: "Meseros y cocina" },
       { name: "Suscripción", href: "/admin/suscripcion", icon: CreditCard, hint: "Tu plan de Brasaya" },
       { name: "Configuración", href: "/admin/configuracion", icon: Settings, hint: "Datos, horario, pagos y avisos" },
     ],

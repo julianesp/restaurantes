@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Trash2, UserCheck, UserX, KeyRound, RefreshCw, ChefHat, UtensilsCrossed, Copy, Mail } from "lucide-react";
+import { Plus, Trash2, UserCheck, UserX, KeyRound, RefreshCw, ChefHat, UtensilsCrossed, Copy, Mail, X } from "lucide-react";
+import ModalPortal from "@/components/ModalPortal";
 import Swal from "sweetalert2";
 import { isValidPin, PIN_MAX_LENGTH, PIN_MIN_LENGTH, PIN_RULE_TEXT } from "@/lib/waiter-pin";
 
@@ -45,6 +46,18 @@ export default function EquipoAdminPage() {
     }
   };
   useEffect(() => { load(); }, []);
+
+  const closeForm = () => { setShowForm(false); setForm(emptyForm); };
+
+  // Con el modal abierto: la página de atrás no se desplaza y Escape lo cierra
+  useEffect(() => {
+    if (!showForm) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setShowForm(false); setForm(emptyForm); } };
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", onKey); };
+  }, [showForm]);
 
   const fail = (text: string) => Swal.fire({ icon: "error", title: "Error", text, confirmButtonColor: color });
 
@@ -135,7 +148,7 @@ export default function EquipoAdminPage() {
       <div className="max-w-3xl mx-auto px-4 py-8">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Equipo</h1>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Meseros y chefs</h1>
             <p className="text-gray-500 dark:text-gray-400 mt-1">
               {people.filter((p) => p.active).length} activos · {people.length} en total
             </p>
@@ -146,7 +159,7 @@ export default function EquipoAdminPage() {
             </button>
             <button onClick={() => setShowForm(true)} className="flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg font-semibold transition-colors">
               <Plus className="w-5 h-5" />
-              Agregar persona
+              Agregar mesero o chef
             </button>
           </div>
         </div>
@@ -169,9 +182,18 @@ export default function EquipoAdminPage() {
           </div>
         </div>
 
+        {/* Formulario en un modal de vidrio (translúcido con desenfoque), flotando con margen */}
         {showForm && (
-          <form onSubmit={handleCreate} className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 mb-6 border border-gray-100 dark:border-gray-700">
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Agregar al equipo</h2>
+          <ModalPortal>
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="team-form-title">
+          <div className="absolute inset-0 bg-black/20" onClick={closeForm} />
+          <form onSubmit={handleCreate} className="relative max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border border-white/60 bg-white/55 p-5 shadow-2xl backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-stone-900/55">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 id="team-form-title" className="text-lg font-bold text-gray-900 dark:text-white">Agregar mesero o chef</h2>
+              <button type="button" onClick={closeForm} aria-label="Cerrar" className="rounded-lg p-1.5 text-gray-500 hover:bg-white/60 dark:hover:bg-white/10">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
 
             <fieldset className="mb-4">
               <legend className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Rol</legend>
@@ -208,7 +230,7 @@ export default function EquipoAdminPage() {
             )}
 
             <div className="flex gap-2 justify-end">
-              <button type="button" onClick={() => { setShowForm(false); setForm(emptyForm); }} className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+              <button type="button" onClick={closeForm} className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                 Cancelar
               </button>
               <button type="submit" disabled={saving} className="px-4 py-2 rounded-lg bg-primary-500 hover:bg-primary-600 text-white font-semibold transition-colors disabled:opacity-60">
@@ -216,6 +238,8 @@ export default function EquipoAdminPage() {
               </button>
             </div>
           </form>
+          </div>
+          </ModalPortal>
         )}
 
         {loading ? (
