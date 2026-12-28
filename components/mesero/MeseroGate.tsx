@@ -7,6 +7,7 @@ import { useClerk } from "@clerk/nextjs";
 import { UtensilsCrossed, KeyRound, Loader2, MessageSquare, LayoutGrid, Mail, ArrowLeft } from "lucide-react";
 import { PIN_MIN_LENGTH, PIN_MAX_LENGTH } from "@/lib/waiter-pin";
 import { WAITER_SESSION_KEY as SESSION_KEY, WaiterSessionContext, type WaiterSession } from "@/components/mesero/WaiterSession";
+import WaiterAlerts from "@/components/mesero/WaiterAlerts";
 
 /** Acceso por PIN del mesero y pestañas de su panel. */
 export default function MeseroGate({ children, account }: { children: React.ReactNode; account?: { name: string } }) {
@@ -267,6 +268,7 @@ export default function MeseroGate({ children, account }: { children: React.Reac
           Cerrar sesión
         </button>
       </div>
+      <WaiterAlerts token={session.token} onExpired={logout} />
       {children}
     </WaiterSessionContext.Provider>
   );

@@ -166,3 +166,27 @@ it("lo que el comensal escribe para el plato llega a la cocina (limpio y corto) 
   expect(item.item_description).toMatch(/^Bandeja: Arroz \(sin frijoles\) · Bebida: Jugo · Nota: Bebida: aromática x+$/);
   expect(item.item_description.length).toBeLessThan(400);
 });
+
+it("'algo aparte' con precio: lo cobra el mesero en la misma cuenta; el cliente desde el QR no puede", async () => {
+  const send = () => orders.POST(new Request("https://pizza.brasaya.com/api/orders/table", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ tableId: "3", items: [{ id: "m1", quantity: 1 }, { custom: true, name: "  Porción de papa ", price: 3000, quantity: 2 }] }),
+  }));
+  as(null);
+  expect((await send()).status).toBe(403);
+  as("ana@pizza.co");
+  const res = await send();
+  expect(res.status).toBe(200);
+  const order = db.prepare("SELECT total FROM table_orders WHERE table_id = '3'").get() as { total: number };
+  expect(order.total).toBe(12000 + 6000);
+  const extra = db.prepare("SELECT item_id, item_name, item_price, quantity, subtotal FROM table_order_items WHERE item_id = 'extra'").get();
+  expect(extra).toEqual({ item_id: "extra", item_name: "Porción de papa", item_price: "$3.000", quantity: 2, subtotal: 6000 });
+  // Precio fuera de rango o sin nombre
+  for (const bad of [{ name: "Papa", price: 0 }, { name: "Papa", price: 9_000_000 }, { name: "", price: 3000 }]) {
+    const r = await orders.POST(new Request("https://pizza.brasaya.com/api/orders/table", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ tableId: "3", items: [{ custom: true, quantity: 1, ...bad }] }),
+    }));
+    expect(r.status).toBe(400);
+  }
+});

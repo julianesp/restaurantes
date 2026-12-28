@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { publicCtx } from "@/lib/tenant";
+import { getTenantRole, publicCtx } from "@/lib/tenant";
 import { all, first, batch, newId, nowIso, type Row } from "@/lib/db";
 import { optionalWaiter, staffCtx } from "@/lib/waiter-session";
 import { resolveDishes, type CatalogDish } from "@/lib/order-catalog";
@@ -9,6 +9,9 @@ const STATUSES = ["pending", "preparing", "ready", "delivered", "cancelled"];
 const ACTIVE = ["pending", "preparing", "ready"];
 const MAX_ITEMS = 60;
 const MAX_QUANTITY = 99;
+/** "Algo aparte" que cobra el mesero (no está en la carta): tope por unidad. */
+const MAX_EXTRA_PRICE = 500_000;
+const EXTRA_ITEM_ID = "extra";
 
 /** Adjunta los items a una lista de pedidos (misma forma que devolvía la API anterior). */
 async function withItems(restaurantId: string, orders: Row[]): Promise<Row[]> {
@@ -43,12 +46,27 @@ export async function POST(request: Request) {
     }
     if (items.length > MAX_ITEMS) return bad("Demasiados platos en un solo pedido");
 
+    // "Algo aparte" con su precio (una porción extra, una gaseosa que no está en la carta): solo lo
+    // puede cobrar el personal (mesero o panel), nunca el cliente desde el QR.
+    const hasExtras = (items as Row[]).some((i) => i?.custom === true);
+    if (hasExtras && !waiter && !(await getTenantRole(tenant))) return bad("Solo el mesero puede agregar algo aparte", 403);
+
     // Platos del restaurante (menú, platos del día y almuerzos armados `meal:<id>:<selección>`).
     // Solo los disponibles: un plato que la cocina marcó "se acabó" ya no se puede pedir.
-    const dishes = await resolveDishes(tenant.id, items.map((i: Row) => String(i?.id ?? "")));
+    const dishes = await resolveDishes(tenant.id, (items as Row[]).filter((i) => i?.custom !== true).map((i) => String(i?.id ?? "")));
 
     const lines: Array<{ id: string; dish: CatalogDish; quantity: number; price: number; note: string }> = [];
     for (const item of items as Row[]) {
+      if (item?.custom === true) {
+        const name = cleanMealNote(item.name, 60);
+        const unit = Math.round(Number(item.price));
+        const quantity = Math.floor(Number(item.quantity));
+        if (name.length < 2) return bad("Escribe qué es lo que se agrega aparte");
+        if (!(unit >= 100 && unit <= MAX_EXTRA_PRICE)) return bad(`El precio de "${name}" no es válido`);
+        if (!(quantity >= 1 && quantity <= MAX_QUANTITY)) return bad("Cantidad no válida");
+        lines.push({ id: EXTRA_ITEM_ID, dish: { name, unitPrice: unit, image: null, description: "Aparte", details: [] }, quantity, price: unit, note: cleanMealNote(item.note, 300) });
+        continue;
+      }
       const id = String(item?.id ?? "");
       const dish = dishes.get(id);
       const price = dish?.unitPrice ?? 0;

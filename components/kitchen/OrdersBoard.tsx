@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { RefreshCw, ChefHat, Clock, CheckCircle, XCircle, UtensilsCrossed, Bike, ShoppingBag } from "lucide-react";
+import { playNewOrderSound, unlockKitchenSound } from "@/lib/kitchen-sound";
 
 // Tablero de pedidos en curso: domicilios / para recoger (/api/orders/delivery) y pedidos de mesa
 // agrupados por mesa. Lo usan el panel (/admin/qr-mesas) y la cocina (/cocina). Las mesas salen de
@@ -83,43 +84,18 @@ export default function OrdersBoard() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const soundRef = useRef(true);
   const known = useRef<Set<string> | null>(null); // null = todavía no hubo una primera carga
-  const audioCtx = useRef<AudioContext | null>(null);
 
   useEffect(() => {
     soundRef.current = soundEnabled;
   }, [soundEnabled]);
 
-  // El navegador bloquea el audio hasta que el usuario toca la página: se crea al primer gesto
-  const unlockAudio = useCallback(() => {
-    try {
-      audioCtx.current ??= new AudioContext();
-      if (audioCtx.current.state === "suspended") void audioCtx.current.resume();
-    } catch {}
-  }, []);
+  // El navegador bloquea el audio hasta que el usuario toca la página (lib/kitchen-sound.ts)
+  const unlockAudio = useCallback(() => unlockKitchenSound(), []);
   useEffect(() => {
-    window.addEventListener("pointerdown", unlockAudio, { once: true });
+    window.addEventListener("pointerdown", unlockAudio);
     return () => window.removeEventListener("pointerdown", unlockAudio);
   }, [unlockAudio]);
-
-  const beep = useCallback(() => {
-    try {
-      unlockAudio();
-      const ctx = audioCtx.current;
-      if (!ctx) return;
-      [0, 0.25].forEach((delay) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.frequency.value = 880;
-        osc.type = "sine";
-        gain.gain.setValueAtTime(0.4, ctx.currentTime + delay);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.18);
-        osc.start(ctx.currentTime + delay);
-        osc.stop(ctx.currentTime + delay + 0.18);
-      });
-    } catch {}
-  }, [unlockAudio]);
+  const beep = useCallback(() => playNewOrderSound(), []);
 
   const load = useCallback(async () => {
     try {

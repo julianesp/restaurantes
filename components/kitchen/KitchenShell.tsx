@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ChefHat, LayoutGrid, MessageSquare, Soup } from "lucide-react";
 import SignOutButton from "@/components/SignOutButton";
 import { KitchenStaffContext } from "@/components/kitchen/KitchenStaff";
+import KitchenAlerts from "@/components/kitchen/KitchenAlerts";
 
 /** Barra superior de la vista del chef: solo sus opciones (pedidos, platos de hoy y chat). */
 export default function KitchenShell({ name, isAdmin, children }: { name: string; isAdmin: boolean; children: React.ReactNode }) {
@@ -45,6 +46,7 @@ export default function KitchenShell({ name, isAdmin, children }: { name: string
           <SignOutButton label="Cerrar sesión" className="text-white/80 hover:text-white underline" />
         </span>
       </div>
+      <KitchenAlerts />
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900">{children}</div>
     </KitchenStaffContext.Provider>
   );

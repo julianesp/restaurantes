@@ -22,6 +22,8 @@ interface OrderItem extends MenuItem {
   note?: string;
   /** Línea del pedido: el mismo almuerzo con otra nota es otra línea */
   key: string;
+  /** "Algo aparte" con su precio, escrito por el mesero (no está en la carta) */
+  custom?: boolean;
 }
 
 interface DailySpecial {
@@ -50,18 +52,25 @@ export default function MeseroTablePage() {
   const [sent, setSent] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("especiales");
   const [notes, setNotes] = useState("");
-  const [quickOptions, setQuickOptions] = useState<string[]>([]);
+  // "Algo aparte": lo que pide el cliente y no está en la carta, con su precio (va en la misma cuenta)
+  const [extraOpen, setExtraOpen] = useState(false);
+  const [extraName, setExtraName] = useState("");
+  const [extraPrice, setExtraPrice] = useState("");
 
-  const QUICK_OPTIONS = ["Sin arroz", "Agua en vez de jugo", "Con aromática", "Solo bandeja", "Con sopa"];
-
-  // Las comidas rápidas (categoría "Rápidas") no llevan sopa: la nota automática "Sin sopa" solo se
-  // agrega si el pedido tiene algún plato que no sea de comida rápida
-  const isFastFood = (item: MenuItem) => /r[aá]pid/i.test(item.category);
-
-  const toggleOption = (opt: string) => {
-    setQuickOptions((prev) =>
-      prev.includes(opt) ? prev.filter((o) => o !== opt) : [...prev, opt]
-    );
+  const addExtra = (e: React.FormEvent) => {
+    e.preventDefault();
+    const price = parseInt(extraPrice.replace(/\D/g, ""), 10);
+    const name = extraName.trim();
+    if (name.length < 2 || !(price >= 100)) return;
+    const key = `extra|${name.toLowerCase()}|${price}`;
+    setOrderItems((prev) => {
+      const existing = prev.find((i) => i.key === key);
+      if (existing) return prev.map((i) => (i.key === key ? { ...i, quantity: i.quantity + 1 } : i));
+      return [...prev, { id: "extra", key, custom: true, name, description: "Aparte", price: `$${price.toLocaleString("es-CO")}`, category: "Aparte", quantity: 1 }];
+    });
+    setExtraName("");
+    setExtraPrice("");
+    setExtraOpen(false);
   };
 
   useEffect(() => {
@@ -162,15 +171,14 @@ export default function MeseroTablePage() {
         headers: { "Content-Type": "application/json", ...(session.token ? { "X-Waiter-Token": session.token } : {}) },
         body: JSON.stringify({
           tableId,
-          items: orderItems.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity, ...(i.note ? { note: i.note } : {}) })),
+          items: orderItems.map((i) =>
+            i.custom
+              ? { custom: true, name: i.name, price: parseInt(i.price.replace(/\D/g, ""), 10), quantity: i.quantity }
+              : { id: i.id, name: i.name, quantity: i.quantity, ...(i.note ? { note: i.note } : {}) }
+          ),
           total,
           timestamp: new Date().toISOString(),
-          customerNotes: [
-            ...quickOptions,
-            // El almuerzo armado ya dice si lleva sopa o no: la nota automática es solo para los demás platos
-            ...(orderItems.some((i) => !isFastFood(i) && !i.id.startsWith("meal:")) && !quickOptions.includes("Con sopa") ? ["Sin sopa"] : []),
-            ...(notes.trim() ? [notes.trim()] : []),
-          ].join(" · ") || null,
+          customerNotes: notes.trim() || null,
         }),
       });
 
@@ -185,7 +193,6 @@ export default function MeseroTablePage() {
         setTimeout(() => {
           setOrderItems([]);
           setNotes("");
-          setQuickOptions([]);
           setSent(false);
         }, 2500);
       }
@@ -400,6 +407,7 @@ export default function MeseroTablePage() {
                     <span>
                       {item.name}
                       {/* Almuerzo armado: lo elegido ("Sin sopa · Proteína: Chuleta de cerdo") */}
+                      {item.custom && <span className="ml-1 text-xs font-semibold text-primary-600">{item.price}</span>}
                       {item.id.startsWith("meal:") && item.description && (
                         <span className="block text-xs text-gray-500 dark:text-gray-400">{item.description}</span>
                       )}
@@ -412,36 +420,26 @@ export default function MeseroTablePage() {
               ))}
             </div>
 
-            {/* Opciones rápidas */}
-            <div className="flex gap-2 flex-wrap mb-2">
-              {QUICK_OPTIONS.map((opt) => {
-                const active = quickOptions.includes(opt);
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => toggleOption(opt)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${
-                      active
-                        ? "bg-primary-500 text-white border-primary-500"
-                        : "bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border-gray-300 dark:border-gray-600"
-                    }`}
-                  >
-                    <span className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 ${
-                      active ? "bg-white border-white" : "border-gray-400 dark:border-gray-400"
-                    }`}>
-                      {active && <span className="block w-2 h-2 bg-primary-500 rounded-sm" />}
-                    </span>
-                    {opt}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Algo aparte con su precio */}
+            {extraOpen ? (
+              <form onSubmit={addExtra} className="mb-2 flex flex-wrap gap-2 rounded-lg border border-dashed border-primary-300 p-2 dark:border-primary-700">
+                <input autoFocus value={extraName} onChange={(e) => setExtraName(e.target.value)} maxLength={60} placeholder="¿Qué es? Ej: porción de papa" aria-label="Qué se agrega aparte"
+                  className="min-w-0 flex-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white" />
+                <input value={extraPrice} onChange={(e) => setExtraPrice(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Precio" aria-label="Precio"
+                  className="w-24 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white" />
+                <button type="submit" disabled={extraName.trim().length < 2 || !(parseInt(extraPrice, 10) >= 100)} className="rounded-lg bg-primary-500 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Agregar</button>
+                <button type="button" onClick={() => setExtraOpen(false)} aria-label="Cancelar" className="rounded-lg px-2 text-gray-500"><X className="h-4 w-4" /></button>
+              </form>
+            ) : (
+              <button type="button" onClick={() => setExtraOpen(true)} className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-primary-600 hover:underline dark:text-primary-400">
+                <Plus className="h-4 w-4" /> Algo aparte (con su precio)
+              </button>
+            )}
 
             {/* Nota opcional */}
             <input
               type="text"
-              placeholder="Otra nota para cocina (ej: sin cebolla, alergia...)"
+              placeholder="Nota para cocina (ej: sin cebolla, alergia...)"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full text-sm px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white mb-3 focus:ring-2 focus:ring-primary-500 focus:outline-none"

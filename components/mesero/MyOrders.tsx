@@ -33,32 +33,11 @@ export default function MyOrders() {
   const [busy, setBusy] = useState<string | null>(null);
   const [justReady, setJustReady] = useState<string[]>([]);
   const lastStatus = useRef<Map<string, string> | null>(null);
-  const audio = useRef<AudioContext | null>(null);
 
   const headers = useCallback(
     (extra: Record<string, string> = {}) => ({ ...extra, ...(session.token ? { "X-Waiter-Token": session.token } : {}) }),
     [session.token]
   );
-
-  const beep = useCallback(() => {
-    try {
-      audio.current ??= new AudioContext();
-      const ctx = audio.current;
-      void ctx.resume();
-      [0, 0.2, 0.4].forEach((delay) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.frequency.value = 660;
-        gain.gain.setValueAtTime(0.35, ctx.currentTime + delay);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.15);
-        osc.start(ctx.currentTime + delay);
-        osc.stop(ctx.currentTime + delay + 0.15);
-      });
-      navigator.vibrate?.(200);
-    } catch {}
-  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -71,8 +50,8 @@ export default function MyOrders() {
       // ¿Algún pedido pasó a "listo" desde la última vez?
       if (lastStatus.current) {
         const nowReady = data.filter((o) => o.status === "ready" && lastStatus.current!.get(o.id) !== "ready").map((o) => o.table_id);
+        // El sonido y la vibración los da WaiterAlerts (en todas las pantallas del mesero)
         if (nowReady.length > 0) {
-          beep();
           setJustReady((prev) => [...new Set([...prev, ...nowReady])]);
         }
       }
@@ -83,7 +62,7 @@ export default function MyOrders() {
     } finally {
       setLoading(false);
     }
-  }, [headers, logout, beep]);
+  }, [headers, logout]);
 
   useEffect(() => {
     load();
