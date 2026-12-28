@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChefHat, LayoutGrid, MessageSquare } from "lucide-react";
+import { ChefHat, LayoutGrid, MessageSquare, Soup } from "lucide-react";
 import SignOutButton from "@/components/SignOutButton";
 import { KitchenStaffContext } from "@/components/kitchen/KitchenStaff";
 
-/** Barra superior de la vista del chef: solo sus opciones (pedidos y chat). */
+/** Barra superior de la vista del chef: solo sus opciones (pedidos, platos de hoy y chat). */
 export default function KitchenShell({ name, isAdmin, children }: { name: string; isAdmin: boolean; children: React.ReactNode }) {
   const pathname = usePathname();
   const tab = (href: string, label: string, Icon: typeof LayoutGrid) => {
@@ -33,6 +33,7 @@ export default function KitchenShell({ name, isAdmin, children }: { name: string
         </span>
         <nav className="flex items-center gap-1">
           {tab("/cocina", "Pedidos", LayoutGrid)}
+          {tab("/cocina/platos", "Platos de hoy", Soup)}
           {tab("/cocina/chat", "Chat con meseros", MessageSquare)}
         </nav>
         <span className="flex items-center gap-3 text-xs">

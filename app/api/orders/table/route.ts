@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { publicCtx } from "@/lib/tenant";
 import { all, first, batch, newId, nowIso, type Row } from "@/lib/db";
 import { optionalWaiter, staffCtx } from "@/lib/waiter-session";
+import { resolveDishes, type CatalogDish } from "@/lib/order-catalog";
+import { cop } from "@/lib/daily-meal";
 
 const STATUSES = ["pending", "preparing", "ready", "delivered", "cancelled"];
 const ACTIVE = ["pending", "preparing", "ready"];
@@ -19,9 +21,6 @@ async function withItems(restaurantId: string, orders: Row[]): Promise<Row[]> {
   );
   return orders.map((order) => ({ ...order, items: items.filter((i) => i.order_id === order.id) }));
 }
-
-/** "$12.000" → 12000 (0 si no es un precio). */
-const parsePrice = (value: unknown) => parseInt(String(value ?? "").replace(/[$.,\s]/g, ""), 10) || 0;
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -44,29 +43,19 @@ export async function POST(request: Request) {
     }
     if (items.length > MAX_ITEMS) return bad("Demasiados platos en un solo pedido");
 
-    // Platos del restaurante (menú + platos del día) a los que se refiere el pedido
-    const wanted = [...new Set(items.map((i: Row) => String(i?.id ?? "")))];
-    const marks = wanted.map(() => "?").join(", ");
-    const [menu, specials] = await Promise.all([
-      all<Row>(
-        `SELECT id, name, description, price FROM menu_items WHERE restaurant_id = ? AND is_available = 1 AND id IN (${marks})`,
-        tenant.id, ...wanted
-      ),
-      all<Row>(
-        `SELECT id, name, description, price FROM daily_specials WHERE restaurant_id = ? AND available = 1 AND id IN (${marks})`,
-        tenant.id, ...wanted
-      ),
-    ]);
-    const dishes = new Map<string, Row>([...specials, ...menu].map((d) => [String(d.id), d]));
+    // Platos del restaurante (menú, platos del día y almuerzos armados `meal:<id>:<selección>`).
+    // Solo los disponibles: un plato que la cocina marcó "se acabó" ya no se puede pedir.
+    const dishes = await resolveDishes(tenant.id, items.map((i: Row) => String(i?.id ?? "")));
 
-    const lines: Array<{ dish: Row; quantity: number; price: number }> = [];
+    const lines: Array<{ id: string; dish: CatalogDish; quantity: number; price: number }> = [];
     for (const item of items as Row[]) {
-      const dish = dishes.get(String(item?.id ?? ""));
-      const price = dish ? parsePrice(dish.price) : 0;
+      const id = String(item?.id ?? "");
+      const dish = dishes.get(id);
+      const price = dish?.unitPrice ?? 0;
       if (!dish || price <= 0) return bad(`El plato "${String(item?.name ?? "").slice(0, 60)}" ya no está disponible`);
       const quantity = Math.floor(Number(item.quantity));
       if (!(quantity >= 1 && quantity <= MAX_QUANTITY)) return bad("Cantidad no válida");
-      lines.push({ dish, quantity, price });
+      lines.push({ id, dish, quantity, price });
     }
     const total = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
 
@@ -84,12 +73,13 @@ export async function POST(request: Request) {
               VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`,
         params: [orderId, tenant.id, orderNumber, String(tableId), total, notes, waiter?.name ?? null, waiter?.email.toLowerCase() ?? null, now, now],
       },
-      ...lines.map(({ dish, quantity, price }) => ({
+      ...lines.map(({ id, dish, quantity, price }) => ({
         sql: `INSERT INTO table_order_items (id, restaurant_id, order_id, item_id, item_name, item_description, item_price, quantity, subtotal, created_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         params: [
-          newId(), tenant.id, orderId, String(dish.id), String(dish.name),
-          String(dish.description || ""), String(dish.price), quantity, price * quantity, now,
+          // item_description: la descripción de la carta, o lo elegido del almuerzo armado (la cocina lo ve)
+          newId(), tenant.id, orderId, id, dish.name,
+          dish.details.length ? dish.details.join(" · ") : dish.description, cop(price), quantity, price * quantity, now,
         ],
       })),
       // La mesa con pedido queda ocupada (si el restaurante la tiene creada en el panel)

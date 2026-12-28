@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SteamingPlate from "@/components/SteamingPlate";
 import { auth } from "@clerk/nextjs/server";
 import {
   ArrowRight, Clock, MapPin, Phone, MessageCircle, ImagePlus, Plus, Pencil, Instagram, Facebook,
@@ -415,7 +416,8 @@ export default async function TenantHome({ tenant }: { tenant: Tenant }) {
                   {specials.length > 0 ? (
                     <div className="grid gap-4 sm:grid-cols-2">
                       {specials.map((dish) => (
-                        <article key={dish.id} className="flex gap-4 rounded-3xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 sm:p-5">
+                        <article key={dish.id} className="relative mt-3 flex gap-4 rounded-3xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900 sm:p-5">
+                          <SteamingPlate className="absolute -top-3 right-4 z-10" />
                           {dish.image ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={dish.image} alt={dish.name} loading="lazy" className="h-28 w-28 shrink-0 rounded-2xl object-cover sm:h-32 sm:w-32" />

@@ -35,6 +35,8 @@ const STAFF_ROUTES = [
   "app/api/orders/delivery GET", "app/api/orders/delivery PATCH",
   // Mesas: el panel y los meseros marcan una mesa ocupada o libre (la cocina no); puestos, solo el panel
   "app/api/tables PATCH",
+  // Cocina: marcar platos agotados y la lista de qué tener listo (el mesero no)
+  "app/api/kitchen/dishes GET", "app/api/kitchen/dishes PATCH", "app/api/kitchen/prep GET",
 ];
 
 /** Rutas de la plataforma (todas, también GET): solo ADMIN_EMAILS mediante platformCtx(). */

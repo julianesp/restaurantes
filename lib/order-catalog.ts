@@ -5,6 +5,8 @@ import { parseMealCartId, parsePrice, type ResolvedDish } from "@/lib/order-pric
 
 export interface CatalogDish extends ResolvedDish {
   image: string | null;
+  /** Descripción del plato en la carta (vacía en almuerzos armados: van en `details`) */
+  description: string;
   /** Almuerzo armado: lo elegido, una línea por sección. */
   details: string[];
 }
@@ -20,11 +22,11 @@ export async function resolveDishes(restaurantId: string, ids: string[]): Promis
   if (plain.length) {
     const marks = plain.map(() => "?").join(", ");
     const [menu, specials] = await Promise.all([
-      all<Row>(`SELECT id, name, price, image FROM menu_items WHERE restaurant_id = ? AND is_available = 1 AND id IN (${marks})`, restaurantId, ...plain),
-      all<Row>(`SELECT id, name, price, image FROM daily_specials WHERE restaurant_id = ? AND available = 1 AND id IN (${marks})`, restaurantId, ...plain),
+      all<Row>(`SELECT id, name, description, price, image FROM menu_items WHERE restaurant_id = ? AND is_available = 1 AND id IN (${marks})`, restaurantId, ...plain),
+      all<Row>(`SELECT id, name, description, price, image FROM daily_specials WHERE restaurant_id = ? AND available = 1 AND id IN (${marks})`, restaurantId, ...plain),
     ]);
     for (const d of [...specials, ...menu]) {
-      found.set(String(d.id), { name: String(d.name), unitPrice: parsePrice(d.price), image: d.image ? String(d.image) : null, details: [] });
+      found.set(String(d.id), { name: String(d.name), unitPrice: parsePrice(d.price), image: d.image ? String(d.image) : null, description: String(d.description ?? ""), details: [] });
     }
   }
   for (const id of unique) {
@@ -35,7 +37,7 @@ export async function resolveDishes(restaurantId: string, ids: string[]): Promis
     const priced = priceSelection(meal, decodeSelection(ref.selection));
     if (!priced.ok) continue;
     const photo = meal.image ?? priced.lines.flatMap((l) => l.options).find((o) => o.image)?.image ?? null;
-    found.set(id, { name: meal.name, unitPrice: priced.unitPrice, image: photo, details: selectionDetails(priced.lines) });
+    found.set(id, { name: meal.name, unitPrice: priced.unitPrice, image: photo, description: "", details: selectionDetails(priced.lines) });
   }
   return found;
 }

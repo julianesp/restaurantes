@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, Minus, Plus, ShoppingBag, MessageCircle, UtensilsCrossed } from "lucide-react";
 import { useBranding } from "@/context/TenantContext";
+import SteamingPlate from "@/components/SteamingPlate";
 import { useCart } from "@/context/CartContext";
 import { waNumber } from "@/utils/whatsapp";
 import {
@@ -34,7 +35,21 @@ function OptionPhoto({ src, alt }: { src: string | null; alt: string }) {
 
 // El cliente arma su almuerzo con fotos y lo manda al carrito o directo por WhatsApp.
 // El precio se recalcula en el servidor al abrir el enlace del pedido (/hoy/pedido).
-export default function MealBuilder({ meal }: { meal: DailyMeal }) {
+/** Plato armado listo para el pedido de una mesa (QR): mismo formato que el del carrito. */
+export interface BuiltMeal {
+  id: string;
+  name: string;
+  description: string;
+  price: string;
+  category: string;
+  image?: string;
+}
+
+/**
+ * `onAddToTable`: modo mesa (QR). Sin WhatsApp ni "cómo lo quieres": el plato armado se suma al
+ * pedido de la mesa que se envía a la cocina.
+ */
+export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; onAddToTable?: (item: BuiltMeal, quantity: number) => void }) {
   const branding = useBranding();
   const { addToCart } = useCart();
   const [selection, setSelection] = useState<MealSelection>(() => defaultSelection(meal));
@@ -77,7 +92,12 @@ export default function MealBuilder({ meal }: { meal: DailyMeal }) {
       details,
       url: `${window.location.origin}${orderPath(meal.id, selection, 1)}`,
     };
-    for (let i = 0; i < quantity; i++) addToCart(item);
+    if (onAddToTable) {
+      onAddToTable({ id: item.id, name: item.name, description: item.description, price: item.price, category: item.category, image: item.image }, quantity);
+      setQuantity(1);
+    } else {
+      for (let i = 0; i < quantity; i++) addToCart(item);
+    }
     setAdded(true);
   };
 
@@ -97,7 +117,8 @@ export default function MealBuilder({ meal }: { meal: DailyMeal }) {
 
   return (
     <article className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
-      <header className="flex flex-col gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-center sm:p-6 dark:border-gray-800">
+      <header className="relative flex flex-col gap-4 border-b border-gray-100 p-5 pt-12 sm:flex-row sm:items-center sm:p-6 sm:pt-12 dark:border-gray-800">
+        <SteamingPlate className="absolute right-4 top-4 z-10" />
         {meal.image && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={meal.image} alt={meal.name} className="h-40 w-full rounded-2xl object-cover sm:h-28 sm:w-40" />
@@ -189,7 +210,7 @@ export default function MealBuilder({ meal }: { meal: DailyMeal }) {
           </p>
         </div>
 
-        {branding.whatsapp && (
+        {branding.whatsapp && !onAddToTable && (
           <div role="radiogroup" aria-label="¿Cómo lo quieres?" className="flex flex-wrap gap-2">
             {SERVICES.map((s) => (
               <button
@@ -211,24 +232,26 @@ export default function MealBuilder({ meal }: { meal: DailyMeal }) {
         {!priced.ok && <p className="text-sm text-red-600 dark:text-red-400">{priced.error}</p>}
 
         <div className="grid gap-2 sm:grid-cols-2">
-          {branding.whatsapp && (
+          {branding.whatsapp && !onAddToTable && (
             <button type="button" onClick={sendWhatsApp} disabled={!priced.ok} className="btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 font-semibold text-white hover:bg-[#1ebe5b] disabled:opacity-50">
               <MessageCircle className="h-5 w-5" /> Pedir por WhatsApp
             </button>
           )}
-          <button type="button" onClick={addToOrder} disabled={!priced.ok} className={`btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 font-semibold text-white hover:bg-primary-700 disabled:opacity-50 ${branding.whatsapp ? "" : "sm:col-span-2"}`}>
-            <ShoppingBag className="h-5 w-5" /> Agregar al pedido
+          <button type="button" onClick={addToOrder} disabled={!priced.ok} className={`btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-3 font-semibold text-white hover:bg-primary-700 disabled:opacity-50 ${branding.whatsapp && !onAddToTable ? "" : "sm:col-span-2"}`}>
+            <ShoppingBag className="h-5 w-5" /> {onAddToTable ? "Agregar al pedido de la mesa" : "Agregar al pedido"}
           </button>
         </div>
         {added && (
           <p className="text-center text-sm text-gray-700 dark:text-gray-300" role="status">
-            Listo, quedó en tu pedido.{" "}
-            <Link href="/checkout" className="font-semibold text-primary-700 underline-offset-2 hover:underline dark:text-primary-400">Ver mi pedido</Link>
+            Listo, quedó en {onAddToTable ? "el pedido de la mesa" : "tu pedido"}.{" "}
+            {!onAddToTable && <Link href="/checkout" className="font-semibold text-primary-700 underline-offset-2 hover:underline dark:text-primary-400">Ver mi pedido</Link>}
           </p>
         )}
-        <p className="text-center text-xs text-gray-500 dark:text-gray-400">
-          Al pedir por WhatsApp le llega al restaurante tu plato armado con un enlace para verlo con fotos.
-        </p>
+        {!onAddToTable && (
+          <p className="text-center text-xs text-gray-500 dark:text-gray-400">
+            Al pedir por WhatsApp le llega al restaurante tu plato armado con un enlace para verlo con fotos.
+          </p>
+        )}
       </footer>
     </article>
   );

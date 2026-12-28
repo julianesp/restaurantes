@@ -58,11 +58,11 @@ beforeEach(() => {
   db = sqliteD1(["0004_rate_limits.sql", "0005_payments_waiter_sessions.sql", "0010_daily_meals.sql"]);
   db.exec("INSERT INTO restaurants (id, slug, name, settings) VALUES ('rest-pizza', 'pizza', 'Pizza', '{\"phone\":\"300\"}')");
   db.exec(`
-    CREATE TABLE menu_items (id TEXT PRIMARY KEY, restaurant_id TEXT, name TEXT, price TEXT, is_available INTEGER DEFAULT 1, image TEXT);
-    CREATE TABLE daily_specials (id TEXT PRIMARY KEY, restaurant_id TEXT, name TEXT, price TEXT, available INTEGER DEFAULT 1, image TEXT);
-    INSERT INTO menu_items VALUES ('pizza-1', 'rest-pizza', 'Pizza grande', '$25.000', 1, NULL), ('oculta', 'rest-pizza', 'Oculta', '$9.000', 0, NULL),
+    CREATE TABLE menu_items (id TEXT PRIMARY KEY, restaurant_id TEXT, name TEXT, price TEXT, is_available INTEGER DEFAULT 1, image TEXT, description TEXT);
+    CREATE TABLE daily_specials (id TEXT PRIMARY KEY, restaurant_id TEXT, name TEXT, price TEXT, available INTEGER DEFAULT 1, image TEXT, description TEXT);
+    INSERT INTO menu_items (id, restaurant_id, name, price, is_available, image) VALUES ('pizza-1', 'rest-pizza', 'Pizza grande', '$25.000', 1, NULL), ('oculta', 'rest-pizza', 'Oculta', '$9.000', 0, NULL),
                                   ('ajena', 'otro-rest', 'De otro', '$1.000', 1, NULL);
-    INSERT INTO daily_specials VALUES ('jugo', 'rest-pizza', 'Jugo', '$5.000', 1, NULL);
+    INSERT INTO daily_specials (id, restaurant_id, name, price, available, image) VALUES ('jugo', 'rest-pizza', 'Jugo', '$5.000', 1, NULL);
   `);
   jest.spyOn(console, "error").mockImplementation(() => {});
   jest.spyOn(console, "log").mockImplementation(() => {});
