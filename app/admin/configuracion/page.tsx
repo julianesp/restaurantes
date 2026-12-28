@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import ColorChooser from "@/components/ColorChooser";
 import ImageUploader from "@/components/admin/ImageUploader";
 import PaymentAccountSettings from "@/components/admin/PaymentAccountSettings";
+import DriveBackupSettings from "@/components/admin/DriveBackupSettings";
 import ScheduleEditor from "@/components/admin/ScheduleEditor";
 import TelegramConnect from "@/components/admin/TelegramConnect";
 import HighlightTarget from "@/components/admin/HighlightTarget";
@@ -193,6 +194,8 @@ export default function ConfiguracionPage() {
           </p>
         </section>
       )}
+
+      <DriveBackupSettings />
     </div>
   );
 }

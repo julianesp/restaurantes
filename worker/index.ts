@@ -3,9 +3,11 @@ import handler from "vinext/server/fetch-handler";
 import { publishWeeklyWinners } from "../lib/cron";
 import { purgeRateLimits, purgeWaiterSessions } from "../lib/cleanup";
 import { sendBillingReminders } from "../lib/billing-reminders";
+import { runDriveBackups } from "../lib/google-drive";
 
 // Mantener en sincronía con cloudflare.config.ts y deploy/wrangler.jsonc
 const WEEKLY_CRON = "0 5 * * 1";
+const DRIVE_CRON = "0 6 * * *";
 
 export default {
   fetch: handler.fetch.bind(handler),
@@ -17,6 +19,13 @@ export default {
     if (event.cron === WEEKLY_CRON) {
       ctx.waitUntil(
         publishWeeklyWinners().then(({ results }) => console.log("[Cron] weekly winners:", JSON.stringify(results)))
+      );
+      return;
+    }
+    // 06:00 UTC (1:00 en Colombia): copia de las tiqueteras en el Google Drive de cada restaurante
+    if (event.cron === DRIVE_CRON) {
+      ctx.waitUntil(
+        runDriveBackups().then((results) => console.log("[Cron] drive backups:", JSON.stringify(results)))
       );
       return;
     }

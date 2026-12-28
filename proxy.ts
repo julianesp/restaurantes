@@ -47,6 +47,7 @@ const isPublicRoute = createRouteMatcher([
   "/api/kitchen-chat", // Chat de cocina: lo autoriza staffCtx() (sesión de mesero o miembro del panel)
   "/register", // Redirige a /registro (error de escritura frecuente)
   "/tiquetera/(.*)", // Tiquetera del cliente por su enlace personal (token aleatorio; sin cuenta, nunca el panel)
+  "/api/google/drive/callback", // Vuelta de Google al conectar Drive: solo acepta un state firmado por Brasaya (lib/google-drive.ts)
   "/terminos", // Términos y condiciones de Brasaya
   "/privacidad", // Política de tratamiento de datos personales
 ]);

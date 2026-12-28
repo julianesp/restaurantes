@@ -34,12 +34,16 @@ export default defineConfig({
       TELEGRAM_BOT_TOKEN: bindings.secret(),
       // Chat de respaldo del restaurante de demostración (lib/notificationService.ts)
       TELEGRAM_CHAT_ID: bindings.secret(),
+      // Copia de las tiqueteras en Google Drive (lib/google-drive.ts; el ID del cliente no es secreto)
+      GOOGLE_CLIENT_SECRET: bindings.secret(),
     },
     triggers: [
       // Lunes 05:00 UTC: publica el plato ganador de la semana anterior de cada restaurante
       triggers.scheduled({ schedule: "0 5 * * 1" }),
       // Todos los días 14:00 UTC (9:00 en Colombia): limpieza de rate_limits y sesiones de meseros vencidas
       triggers.scheduled({ schedule: "0 14 * * *" }),
+      // Todos los días 06:00 UTC (1:00 en Colombia): copia de las tiqueteras en Google Drive
+      triggers.scheduled({ schedule: "0 6 * * *" }),
       ...(rootDomain
         ? [
             triggers.fetch({ pattern: `${rootDomain}/*`, zone: rootDomain }),
