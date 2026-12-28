@@ -9,6 +9,7 @@ import { useCart } from "@/context/CartContext";
 import { waNumber } from "@/utils/whatsapp";
 import {
   cop, defaultSelection, encodeSelection, mealOrderMessage, orderPath, priceSelection, selectionDetails, NONE_OPTION,
+  MEAL_NOTE_MAX, mealNotesText,
   type DailyMeal, type MealSection, type MealSelection,
 } from "@/lib/daily-meal";
 
@@ -43,6 +44,8 @@ export interface BuiltMeal {
   price: string;
   category: string;
   image?: string;
+  /** Lo que el comensal pidió por parte del plato ("Bebida: aromática") */
+  note?: string;
 }
 
 /**
@@ -58,6 +61,9 @@ export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; o
   const [added, setAdded] = useState(false);
 
   const priced = useMemo(() => priceSelection(meal, selection), [meal, selection]);
+  // Lo que el comensal pide en cada parte con sus palabras ("aromática", "poquito arroz")
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [noteOpen, setNoteOpen] = useState<Record<string, boolean>>({});
 
   // "Sin sopa", "Sin principio"…: quita esa parte del plato (no cambia el precio)
   const toggleRemoved = (section: MealSection) => {
@@ -69,10 +75,16 @@ export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; o
   };
 
   const toggle = (section: MealSection, optionId: string) => {
-    if (section.mode === "included") return;
     setAdded(false);
     setSelection((prev) => {
       const current = prev[section.id] ?? [];
+      if (section.mode === "included") {
+        // Incluido: todo va, salvo lo que el cliente quite ("sin frijoles"). Vacío = todo.
+        const all = section.options.map((o) => o.id);
+        const kept = current.length ? current : all;
+        const next = kept.includes(optionId) ? kept.filter((id) => id !== optionId) : [...kept, optionId];
+        return { ...prev, [section.id]: next.length === 0 ? [NONE_OPTION] : next.length === all.length ? [] : all.filter((id) => next.includes(id)) };
+      }
       const has = current.includes(optionId);
       let next: string[];
       if (section.mode === "one") next = [optionId];
@@ -90,7 +102,8 @@ export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; o
 
   const addToOrder = () => {
     if (!priced.ok) return;
-    const details = selectionDetails(priced.lines);
+    const note = mealNotesText(meal, notes);
+    const details = [...selectionDetails(priced.lines), ...(note ? [`Nota: ${note}`] : [])];
     const item = {
       id: `meal:${meal.id}:${encodeSelection(selection)}`,
       name: meal.name,
@@ -102,8 +115,10 @@ export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; o
       url: `${window.location.origin}${orderPath(meal.id, selection, 1)}`,
     };
     if (onAddToTable) {
-      onAddToTable({ id: item.id, name: item.name, description: item.description, price: item.price, category: item.category, image: item.image }, quantity);
+      onAddToTable({ id: item.id, name: item.name, description: item.description, price: item.price, category: item.category, image: item.image, note }, quantity);
       setQuantity(1);
+      setNotes({});
+      setNoteOpen({});
     } else {
       for (let i = 0; i < quantity; i++) addToCart(item);
     }
@@ -120,6 +135,7 @@ export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; o
       quantity,
       service,
       url: `${window.location.origin}${orderPath(meal.id, selection, quantity)}`,
+      notes: mealNotesText(meal, notes),
     });
     window.open(`https://wa.me/${waNumber(branding.whatsapp)}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
   };
@@ -171,13 +187,14 @@ export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; o
                 </p>
               ) : (
               <div
-                role={section.mode === "many" ? "group" : section.mode === "included" ? "list" : "radiogroup"}
+                role={section.mode === "many" || section.mode === "included" ? "group" : "radiogroup"}
                 aria-labelledby={`sec-${meal.id}-${section.id}`}
                 className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
               >
                 {section.options.map((o) => {
                   const included = section.mode === "included";
-                  const selected = included || chosen.includes(o.id);
+                  // Incluido: marcado salvo que el cliente lo haya quitado
+                  const selected = included ? chosen.length === 0 || chosen.includes(o.id) : chosen.includes(o.id);
                   const body = (
                     <>
                       <span className="relative block">
@@ -185,6 +202,11 @@ export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; o
                         {selected && !included && (
                           <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-primary-600 text-white shadow">
                             <Check className="h-4 w-4" />
+                          </span>
+                        )}
+                        {included && !selected && (
+                          <span className="absolute inset-0 flex items-center justify-center bg-white/70 text-sm font-bold text-gray-900 dark:bg-gray-950/70 dark:text-white">
+                            Sin {o.name.charAt(0).toLowerCase() + o.name.slice(1)}
                           </span>
                         )}
                       </span>
@@ -197,15 +219,16 @@ export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; o
                   const frame = `block overflow-hidden rounded-2xl border bg-white transition-[box-shadow,border-color] dark:bg-gray-900 ${
                     selected && !included
                       ? "border-primary-600 ring-2 ring-primary-600"
-                      : "border-gray-200 dark:border-gray-700"
+                      : included && !selected
+                        ? "border-dashed border-gray-300 opacity-80 dark:border-gray-600"
+                        : "border-gray-200 dark:border-gray-700"
                   }`;
-                  return included ? (
-                    <div key={o.id} role="listitem" className={frame}>{body}</div>
-                  ) : (
+                  return (
                     <button
                       key={o.id}
                       type="button"
-                      role={section.mode === "many" ? "checkbox" : "radio"}
+                      role={section.mode === "one" || section.mode === "optional" ? "radio" : "checkbox"}
+                      title={included ? (selected ? `Tocar para quitar: sin ${o.name.toLowerCase()}` : "Tocar para ponerlo otra vez") : undefined}
                       aria-checked={selected}
                       onClick={() => toggle(section, o.id)}
                       className={`${frame} hover:border-primary-400`}
@@ -215,6 +238,30 @@ export default function MealBuilder({ meal, onAddToTable }: { meal: DailyMeal; o
                   );
                 })}
               </div>
+              )}
+              {section.mode === "included" && !removed && (
+                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Toca lo que no quiera para quitarlo.</p>
+              )}
+              {/* Lo que pide el comensal con sus palabras para esta parte ("aromática", "poquito arroz") */}
+              {noteOpen[section.id] || notes[section.id] ? (
+                <input
+                  type="text"
+                  value={notes[section.id] ?? ""}
+                  maxLength={MEAL_NOTE_MAX}
+                  autoFocus={!notes[section.id]}
+                  onChange={(e) => { setAdded(false); setNotes((prev) => ({ ...prev, [section.id]: e.target.value })); }}
+                  aria-label={`Lo que pide para ${section.title}`}
+                  placeholder={`¿Qué pide de ${section.title.toLowerCase()}? Ej: aromática, agua, poquito arroz`}
+                  className="mt-3 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-900 dark:text-white"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setNoteOpen((prev) => ({ ...prev, [section.id]: true }))}
+                  className="mt-2 text-sm font-medium text-primary-700 hover:underline dark:text-primary-400"
+                >
+                  + Escribir lo que pide
+                </button>
               )}
             </section>
           );

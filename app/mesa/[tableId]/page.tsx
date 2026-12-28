@@ -26,6 +26,10 @@ interface MenuItem {
 
 interface OrderItem extends MenuItem {
   quantity: number;
+  /** Lo que pidió el comensal para ese plato ("Bebida: aromática") */
+  note?: string;
+  /** Línea del pedido: el mismo almuerzo con otra nota es otra línea */
+  key: string;
 }
 
 interface DailySpecial extends MenuItem {
@@ -109,22 +113,23 @@ export default function TableOrderPage() {
     return () => clearInterval(id);
   }, [loadAll]);
 
-  const addToOrder = (item: MenuItem, quantity = 1) => {
+  const addToOrder = (item: MenuItem & { note?: string }, quantity = 1) => {
     setError("");
+    const key = `${item.id}|${item.note ?? ""}`;
     setOrderItems((prev) => {
-      const existing = prev.find((i) => i.id === item.id);
+      const existing = prev.find((i) => i.key === key);
       if (existing) {
-        return prev.map((i) => (i.id === item.id ? { ...i, quantity: i.quantity + quantity } : i));
+        return prev.map((i) => (i.key === key ? { ...i, quantity: i.quantity + quantity } : i));
       }
-      return [...prev, { ...item, quantity }];
+      return [...prev, { ...item, quantity, key }];
     });
   };
 
   const addMeal = (meal: BuiltMeal, quantity: number) => addToOrder(meal, quantity);
 
-  const updateQuantity = (itemId: string, quantity: number) => {
+  const updateQuantity = (key: string, quantity: number) => {
     setOrderItems((prev) =>
-      quantity <= 0 ? prev.filter((i) => i.id !== itemId) : prev.map((i) => (i.id === itemId ? { ...i, quantity } : i))
+      quantity <= 0 ? prev.filter((i) => i.key !== key) : prev.map((i) => (i.key === key ? { ...i, quantity } : i))
     );
   };
 
@@ -136,7 +141,7 @@ export default function TableOrderPage() {
     () =>
       orderItems.flatMap((item) =>
         Array.from({ length: item.quantity }, (_, n) => ({
-          key: `${item.id}#${n}`,
+          key: `${item.key}#${n}`,
           emoji: foodEmoji(item.name, item.category),
           name: item.name,
         }))
@@ -154,7 +159,7 @@ export default function TableOrderPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tableId,
-          items: orderItems.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity })),
+          items: orderItems.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity, ...(i.note ? { note: i.note } : {}) })),
         }),
       });
       if (response.ok) {
@@ -381,7 +386,7 @@ export default function TableOrderPage() {
                 ) : (
                   <ul className="space-y-3">
                     {orderItems.map((item) => (
-                      <li key={item.id} className="flex items-center gap-3 rounded-2xl bg-white/80 p-3 dark:bg-gray-800/80">
+                      <li key={item.key} className="flex items-center gap-3 rounded-2xl bg-white/80 p-3 dark:bg-gray-800/80">
                         <span className="text-3xl" aria-hidden>{foodEmoji(item.name, item.category)}</span>
                         <div className="min-w-0 flex-1">
                           <h3 className="font-bold text-gray-900 dark:text-white">{item.name}</h3>
@@ -391,11 +396,11 @@ export default function TableOrderPage() {
                           <p className="text-sm text-gray-600 dark:text-gray-400">{item.price}</p>
                         </div>
                         <div className="flex items-center gap-1">
-                          <button onClick={() => updateQuantity(item.id, item.quantity - 1)} aria-label={`Uno menos de ${item.name}`} className="rounded-lg p-1.5 hover:bg-gray-200 dark:hover:bg-gray-600">
+                          <button onClick={() => updateQuantity(item.key, item.quantity - 1)} aria-label={`Uno menos de ${item.name}`} className="rounded-lg p-1.5 hover:bg-gray-200 dark:hover:bg-gray-600">
                             <Minus className="w-4 h-4" />
                           </button>
                           <span className="w-7 text-center font-bold tabular-nums">{item.quantity}</span>
-                          <button onClick={() => updateQuantity(item.id, item.quantity + 1)} aria-label={`Uno más de ${item.name}`} className="rounded-lg p-1.5 hover:bg-gray-200 dark:hover:bg-gray-600">
+                          <button onClick={() => updateQuantity(item.key, item.quantity + 1)} aria-label={`Uno más de ${item.name}`} className="rounded-lg p-1.5 hover:bg-gray-200 dark:hover:bg-gray-600">
                             <Plus className="w-4 h-4" />
                           </button>
                         </div>

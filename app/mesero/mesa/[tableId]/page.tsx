@@ -18,6 +18,10 @@ interface MenuItem {
 
 interface OrderItem extends MenuItem {
   quantity: number;
+  /** Lo que pidió el comensal para ese plato ("Bebida: aromática") */
+  note?: string;
+  /** Línea del pedido: el mismo almuerzo con otra nota es otra línea */
+  key: string;
 }
 
 interface DailySpecial {
@@ -112,31 +116,32 @@ export default function MeseroTablePage() {
 
   const addItem = (item: MenuItem) => {
     setOrderItems((prev) => {
-      const existing = prev.find((i) => i.id === item.id);
-      if (existing) return prev.map((i) => i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i);
-      return [...prev, { ...item, quantity: 1 }];
+      const existing = prev.find((i) => i.key === item.id);
+      if (existing) return prev.map((i) => i.key === item.id ? { ...i, quantity: i.quantity + 1 } : i);
+      return [...prev, { ...item, quantity: 1, key: item.id }];
     });
   };
 
   // Almuerzo armado: cada combinación (con su "Sin sopa", su proteína…) es una línea del pedido
   const addMeal = (meal: BuiltMeal, quantity: number) => {
     setOrderItems((prev) => {
-      const existing = prev.find((i) => i.id === meal.id);
-      if (existing) return prev.map((i) => (i.id === meal.id ? { ...i, quantity: i.quantity + quantity } : i));
-      return [...prev, { ...meal, quantity }];
+      const key = `${meal.id}|${meal.note ?? ""}`;
+      const existing = prev.find((i) => i.key === key);
+      if (existing) return prev.map((i) => (i.key === key ? { ...i, quantity: i.quantity + quantity } : i));
+      return [...prev, { ...meal, quantity, key }];
     });
   };
 
   const changeQty = (itemId: string, delta: number) => {
     setOrderItems((prev) =>
       prev
-        .map((i) => i.id === itemId ? { ...i, quantity: i.quantity + delta } : i)
+        .map((i) => i.key === itemId ? { ...i, quantity: i.quantity + delta } : i)
         .filter((i) => i.quantity > 0)
     );
   };
 
   const removeItem = (itemId: string) => {
-    setOrderItems((prev) => prev.filter((i) => i.id !== itemId));
+    setOrderItems((prev) => prev.filter((i) => i.key !== itemId));
   };
 
   const totalItems = orderItems.reduce((s, i) => s + i.quantity, 0);
@@ -157,7 +162,7 @@ export default function MeseroTablePage() {
         headers: { "Content-Type": "application/json", ...(session.token ? { "X-Waiter-Token": session.token } : {}) },
         body: JSON.stringify({
           tableId,
-          items: orderItems.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity })),
+          items: orderItems.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity, ...(i.note ? { note: i.note } : {}) })),
           total,
           timestamp: new Date().toISOString(),
           customerNotes: [
@@ -207,7 +212,7 @@ export default function MeseroTablePage() {
       ? menuItems
       : menuItems.filter((i) => i.category === selectedCategory);
 
-  const getQty = (id: string) => orderItems.find((i) => i.id === id)?.quantity ?? 0;
+  const getQty = (id: string) => orderItems.find((i) => i.key === id)?.quantity ?? 0;
 
   if (loading) {
     return (
@@ -387,7 +392,7 @@ export default function MeseroTablePage() {
             {/* Resumen de items */}
             <div className="space-y-1 mb-3 max-h-32 overflow-y-auto">
               {orderItems.map((item) => (
-                <div key={item.id} className="flex items-center justify-between text-sm">
+                <div key={item.key} className="flex items-center justify-between text-sm">
                   <span className="text-gray-700 dark:text-gray-300 flex items-center gap-2">
                     <span className="bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-xs font-bold px-1.5 py-0.5 rounded">
                       ×{item.quantity}
@@ -400,7 +405,7 @@ export default function MeseroTablePage() {
                       )}
                     </span>
                   </span>
-                  <button onClick={() => removeItem(item.id)} className="text-gray-400 hover:text-red-500 transition-colors ml-2">
+                  <button onClick={() => removeItem(item.key)} className="text-gray-400 hover:text-red-500 transition-colors ml-2">
                     <X className="w-4 h-4" />
                   </button>
                 </div>

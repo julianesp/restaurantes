@@ -3,7 +3,7 @@ import { publicCtx } from "@/lib/tenant";
 import { all, first, batch, newId, nowIso, type Row } from "@/lib/db";
 import { optionalWaiter, staffCtx } from "@/lib/waiter-session";
 import { resolveDishes, type CatalogDish } from "@/lib/order-catalog";
-import { cop } from "@/lib/daily-meal";
+import { cleanMealNote, cop } from "@/lib/daily-meal";
 
 const STATUSES = ["pending", "preparing", "ready", "delivered", "cancelled"];
 const ACTIVE = ["pending", "preparing", "ready"];
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     // Solo los disponibles: un plato que la cocina marcó "se acabó" ya no se puede pedir.
     const dishes = await resolveDishes(tenant.id, items.map((i: Row) => String(i?.id ?? "")));
 
-    const lines: Array<{ id: string; dish: CatalogDish; quantity: number; price: number }> = [];
+    const lines: Array<{ id: string; dish: CatalogDish; quantity: number; price: number; note: string }> = [];
     for (const item of items as Row[]) {
       const id = String(item?.id ?? "");
       const dish = dishes.get(id);
@@ -55,7 +55,8 @@ export async function POST(request: Request) {
       if (!dish || price <= 0) return bad(`El plato "${String(item?.name ?? "").slice(0, 60)}" ya no está disponible`);
       const quantity = Math.floor(Number(item.quantity));
       if (!(quantity >= 1 && quantity <= MAX_QUANTITY)) return bad("Cantidad no válida");
-      lines.push({ id, dish, quantity, price });
+      // Lo que el comensal pidió para ese plato ("Bebida: aromática"): texto corto, solo para la cocina
+      lines.push({ id, dish, quantity, price, note: cleanMealNote(item.note, 300) });
     }
     const total = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
 
@@ -73,13 +74,13 @@ export async function POST(request: Request) {
               VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`,
         params: [orderId, tenant.id, orderNumber, String(tableId), total, notes, waiter?.name ?? null, waiter?.email.toLowerCase() ?? null, now, now],
       },
-      ...lines.map(({ id, dish, quantity, price }) => ({
+      ...lines.map(({ id, dish, quantity, price, note }) => ({
         sql: `INSERT INTO table_order_items (id, restaurant_id, order_id, item_id, item_name, item_description, item_price, quantity, subtotal, created_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         params: [
           // item_description: la descripción de la carta, o lo elegido del almuerzo armado (la cocina lo ve)
           newId(), tenant.id, orderId, id, dish.name,
-          dish.details.length ? dish.details.join(" · ") : dish.description, cop(price), quantity, price * quantity, now,
+          [dish.details.length ? dish.details.join(" · ") : dish.description, note && `Nota: ${note}`].filter(Boolean).join(" · "), cop(price), quantity, price * quantity, now,
         ],
       })),
       // La mesa con pedido queda ocupada (si el restaurante la tiene creada en el panel)

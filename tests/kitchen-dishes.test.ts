@@ -148,3 +148,21 @@ it("desde el QR de la mesa se pide el almuerzo del día armado; el precio y lo e
   }));
   expect(again.status).toBe(400);
 });
+
+it("lo que el comensal escribe para el plato llega a la cocina (limpio y corto) y quitar cosas de lo incluido no cambia el precio", async () => {
+  const sections = JSON.stringify([
+    { id: "band", title: "Bandeja", mode: "included", options: [{ id: "arro", name: "Arroz", image: null, extra: 0 }, { id: "frij", name: "Frijoles", image: null, extra: 0 }] },
+    { id: "bebi", title: "Bebida", mode: "one", options: [{ id: "jugo", name: "Jugo", image: null, extra: 0 }] },
+  ]);
+  db.prepare("INSERT INTO daily_meals (id, restaurant_id, name, price, sections, available) VALUES ('almu', ?, 'Almuerzo', 15000, ?, 1)").run(REST, sections);
+  as(null);
+  const res = await orders.POST(new Request("https://pizza.brasaya.com/api/orders/table", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ tableId: "2", items: [{ id: "meal:almu:band.arro~bebi.jugo", quantity: 1, note: "Bebida:   aromática\n" + "x".repeat(400) }] }),
+  }));
+  expect(res.status).toBe(200);
+  const item = db.prepare("SELECT item_description, item_price FROM table_order_items").get() as { item_description: string; item_price: string };
+  expect(item.item_price).toBe("$15.000");
+  expect(item.item_description).toMatch(/^Bandeja: Arroz \(sin frijoles\) · Bebida: Jugo · Nota: Bebida: aromática x+$/);
+  expect(item.item_description.length).toBeLessThan(400);
+});

@@ -2,7 +2,7 @@
 
 import {
   decodeSelection, defaultSelection, encodeSelection, mealFromRow, mealOrderMessage, orderPath,
-  parseMealInput, parseSections, priceSelection, dailyMenuShareText, clampQuantity, selectionDetails, NONE_OPTION, type DailyMeal,
+  parseMealInput, parseSections, priceSelection, dailyMenuShareText, clampQuantity, selectionDetails, NONE_OPTION, mealNotesText, cleanMealNote, type DailyMeal,
 } from "@/lib/daily-meal";
 
 let n = 0;
@@ -73,10 +73,25 @@ describe("parseSections", () => {
 
 describe("priceSelection", () => {
   it("suma los recargos de lo elegido; lo incluido va completo y gratis", () => {
-    const r = priceSelection(meal, { sopa: ["arro"], prot: ["res1"], adic: ["huev", "maduro"], band: ["ensa"] });
+    const r = priceSelection(meal, { sopa: ["arro"], prot: ["res1"], adic: ["huev", "maduro"] });
     expect(r).toMatchObject({ ok: true, unitPrice: 15000 + 3000 + 2000 + 1500 });
     if (!r.ok) throw new Error();
     expect(r.lines.find((l) => l.section === "Bandeja")!.options).toHaveLength(2);
+  });
+
+  it("de lo incluido se pueden quitar cosas sueltas sin cambiar el precio; quitarlo todo = 'Sin …'", () => {
+    const r = priceSelection(meal, { prot: ["poll"], band: ["ensa", "inventada"] });
+    expect(r).toMatchObject({ ok: true, unitPrice: 15000 });
+    if (!r.ok) throw new Error();
+    expect(selectionDetails(r.lines)).toContain("Bandeja: Ensalada dulce (sin arroz)");
+    const none = priceSelection(meal, { prot: ["poll"], band: ["inventada"] });
+    if (!none.ok) throw new Error();
+    expect(selectionDetails(none.lines)).toContain("Sin bandeja");
+  });
+
+  it("notas por parte del plato: limpias, cortas y en el orden del almuerzo", () => {
+    expect(mealNotesText(meal, { prot: "  bien   asada ", sopa: "sin cilantro", otra: "x" })).toBe("Sopa: sin cilantro · Proteína: bien asada");
+    expect(cleanMealNote("a".repeat(200))).toHaveLength(80);
   });
 
   it("exige la proteína, una sola sopa y opciones que existan", () => {

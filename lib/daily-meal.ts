@@ -164,6 +164,8 @@ export interface PricedLine {
   options: MealOption[];
   /** El cliente no quiere esta parte ("Sin sopa") */
   removed?: boolean;
+  /** Parte incluida a la que el cliente le quitó cosas: lo que NO quiere ("sin frijoles") */
+  without?: MealOption[];
 }
 
 export type PricedMeal =
@@ -171,8 +173,9 @@ export type PricedMeal =
   | { ok: false; error: string };
 
 /**
- * Valida la selección contra el almuerzo y calcula el precio por plato (base + recargos). Las
- * secciones "incluido" siempre van completas; lo que el cliente mande para ellas se ignora.
+ * Valida la selección contra el almuerzo y calcula el precio por plato (base + recargos). En las
+ * secciones "incluido" la selección es lo que el cliente SÍ quiere (vacía = todo): puede quitar cosas
+ * sueltas ("sin frijoles") sin que cambie el precio.
  */
 export function priceSelection(meal: DailyMeal, selection: MealSelection): PricedMeal {
   let unitPrice = meal.price;
@@ -183,7 +186,13 @@ export function priceSelection(meal: DailyMeal, selection: MealSelection): Price
       continue;
     }
     if (s.mode === "included") {
-      lines.push({ section: s.title, mode: s.mode, options: s.options });
+      const keep = selection[s.id] ?? [];
+      const kept = keep.length ? s.options.filter((o) => keep.includes(o.id)) : s.options;
+      if (kept.length === 0) lines.push({ section: s.title, mode: s.mode, options: [], removed: true });
+      else {
+        const without = s.options.filter((o) => !kept.includes(o));
+        lines.push({ section: s.title, mode: s.mode, options: kept, ...(without.length ? { without } : {}) });
+      }
       continue;
     }
     const ids = [...new Set(selection[s.id] ?? [])];
@@ -203,8 +212,23 @@ export function selectionDetails(lines: PricedLine[]): string[] {
   return lines.map((l) =>
     l.removed
       ? `Sin ${l.section.charAt(0).toLowerCase()}${l.section.slice(1)}`
-      : `${l.section}: ${l.options.map((o) => (o.extra ? `${o.name} (+${cop(o.extra)})` : o.name)).join(", ")}`
+      : `${l.section}: ${l.options.map((o) => (o.extra ? `${o.name} (+${cop(o.extra)})` : o.name)).join(", ")}` +
+        (l.without?.length ? ` (${l.without.map((o) => `sin ${o.name.charAt(0).toLowerCase()}${o.name.slice(1)}`).join(", ")})` : "")
   );
+}
+
+/** Lo que el comensal escribe en una parte del plato ("aromática", "poquito arroz"): texto limpio y corto. */
+export const MEAL_NOTE_MAX = 80;
+export const cleanMealNote = (v: unknown, max = MEAL_NOTE_MAX) =>
+  typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
+
+/** Notas por parte del plato → "Bebida: aromática · Sopa: sin cilantro" (secciones en el orden del almuerzo). */
+export function mealNotesText(meal: DailyMeal, notes: Record<string, string>): string {
+  return meal.sections
+    .map((s) => [s.title, cleanMealNote(notes[s.id])] as const)
+    .filter(([, n]) => n)
+    .map(([t, n]) => `${t}: ${n}`)
+    .join(" · ");
 }
 
 // Enlace del pedido (/hoy/pedido?m=<meal>&s=<sección>.<opción>-<opción>~…&n=<cantidad>): solo ids de
@@ -249,6 +273,8 @@ export function mealOrderMessage(opts: {
   quantity: number;
   url: string;
   service?: string;
+  /** Lo que el cliente escribió por parte del plato (mealNotesText) */
+  notes?: string;
 }): string {
   const { meal, quantity, unitPrice } = opts;
   return [
@@ -256,6 +282,7 @@ export function mealOrderMessage(opts: {
     "",
     `*${meal.name}*${quantity > 1 ? ` x ${quantity}` : ""}`,
     ...selectionDetails(opts.lines).map((d) => `• ${d}`),
+    ...(opts.notes ? [`📝 ${opts.notes}`] : []),
     "",
     `*Total: ${cop(unitPrice * quantity)}*`,
     ...(opts.service ? [`🚚 ${opts.service}`] : []),
