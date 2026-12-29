@@ -57,6 +57,9 @@ export async function generateMetadata(): Promise<Metadata> {
       description: "Menú digital, pedidos por QR y gestión para restaurantes.",
       icons,
       manifest: "/manifest.json",
+      // Nombre corto al agregar el sitio a la pantalla de inicio (si no, el celular usa el título completo)
+      applicationName: "Brasaya",
+      appleWebApp: { title: "Brasaya" },
       ...platformShareMetadata,
     };
   }
@@ -71,6 +74,8 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: { title: tenant.name, description, type: "website", locale: "es_CO" },
     icons,
     manifest: "/manifest.json",
+    applicationName: tenant.name,
+    appleWebApp: { title: tenant.name },
   };
 }
 
