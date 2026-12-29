@@ -612,7 +612,7 @@ export default async function TenantHome({ tenant }: { tenant: Tenant }) {
             <span>© {new Date().getFullYear()} {b.name}</span>
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <a href={platformUrl("/")} className="hover:text-white">Hecho con Brasaya</a>
-              <span>Desde el Putumayo para todo Colombia con un <span role="img" aria-label="corazón verde">💚</span></span>
+              <span>Desde el Putumayo para todo Colombia</span>
             </span>
           </div>
         </div>
